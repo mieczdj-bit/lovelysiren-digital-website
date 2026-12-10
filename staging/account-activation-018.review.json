@@ -1,0 +1,130 @@
+{
+  "status": "REVIEW ONLY — NO CLOUD WRITES OR ACCOUNT ACTIVATION",
+  "observedAt": "2026-12-10",
+  "source": {
+    "productionMain": "85ccbd6473ecca8ecfbf710c951faed08e5f4d12",
+    "accountDevelopmentBase": "69597ad"
+  },
+  "project": {
+    "projectId": "road-trip-arcade",
+    "projectNumber": "64562967612",
+    "billingEnabled": false,
+    "currentCharges": "not available in this inspection; no linked billing account",
+    "historicCharges": "not verified; requires access to the former/current billing account"
+  },
+  "accessibleFirebaseProjects": [
+    { "projectId": "road-trip-arcade", "projectNumber": "64562967612", "state": "ACTIVE", "role": "shared current target" },
+    { "projectId": "road-trip-arcade-staging", "projectNumber": "195243506347", "state": "ACTIVE", "role": "existing RTA staging project; not selected for LovelySiren account staging" }
+  ],
+  "authentication": {
+    "sharedProjectArchitecture": true,
+    "emailPasswordEnabled": false,
+    "googleEnabled": true,
+    "googleClientConfigured": true,
+    "authorizedDomains": [
+      "localhost",
+      "road-trip-arcade.firebaseapp.com",
+      "road-trip-arcade.web.app"
+    ],
+    "improvedEmailPrivacy": true,
+    "verificationAndResetTemplates": "Firebase DEFAULT templates exist; delivery not tested",
+    "websiteRegistrationEnabled": false
+  },
+  "currentResources": {
+    "realtimeDatabase": {
+      "instances": ["road-trip-arcade-default-rtdb"],
+      "accountOnlyInstance": null,
+      "accountNamespacePresentInRtaRules": false,
+      "rtaRulesBackupSha256": "21eb68a441f784821421e232afd5141fd9c20a6f1cfc3f38536f0128c9c6b9f6"
+    },
+    "cloudFunctions": "inventory blocked: Cloud Functions API is disabled",
+    "cloudRun": "inventory blocked: Cloud Run API is disabled",
+    "firestore": "inventory blocked: Firestore API is disabled",
+    "hostingSites": ["road-trip-arcade"],
+    "cloudStorage": "verified empty bucket list in the target project",
+    "artifactRegistry": "API disabled; repository inventory blocked",
+    "cloudBuild": "API disabled; build inventory blocked",
+    "artifactRegistry": "inventory blocked: Artifact Registry API is disabled",
+    "cloudBuild": "inventory blocked: Cloud Build API is disabled",
+    "accountControls": "not present in the RTA default database"
+  },
+  "policies": {
+    "approved": false,
+    "activationApprovalRequired": true,
+    "terms": {
+      "documentId": "website-terms-v1.1",
+      "effectiveDate": "2026-12-10",
+      "sourceSha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+      "publishedHtmlSha256": "7108ebadd9acf426c24a5407954be59182ba26aa767bc470f0eb119e5dcff0c4",
+      "url": "https://lovelysirendigital.com/terms.html"
+    },
+    "websitePrivacy": {
+      "documentId": "website-privacy-v1.2",
+      "effectiveDate": "2026-12-10",
+      "sourceSha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+      "publishedHtmlSha256": "4279fee1fa34959d1a4dec3746d4173028ca5b71a7770ac6265253cf05add551",
+      "url": "https://lovelysirendigital.com/privacy.html"
+    },
+    "rtaPrivacy": {
+      "documentId": "rta-privacy-v1.1",
+      "status": "preserved; separate review pending",
+      "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
+    }
+  },
+  "activationControls": {
+    "serviceEnabled": false,
+    "registrationEnabled": false,
+    "googleEnrollmentEnabled": false,
+    "googleLinkingEnabled": false,
+    "identityResolutionEnabled": false,
+    "contactDeliveryEnabled": false,
+    "marketingSendingEnabled": false,
+    "deletionEnabled": false,
+    "apiEnvironmentGate": "ACCOUNT_TEST_API_ENABLED=false"
+  },
+  "accountDatabase": {
+    "required": true,
+    "status": "not created",
+    "proposedId": "road-trip-arcade-lovelysiren-accounts-staging-default-rtdb",
+    "actualUrl": null,
+    "rules": "firebase/account-database-staging.review.rules.json",
+    "rtaDefaultDatabaseTarget": false,
+    "serviceAuthUid": "lovelysiren-account-service"
+  },
+  "runtime": {
+    "function": "lovelysirenAccountsApi",
+    "region": "us-central1",
+    "proposedServiceAccount": "lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com",
+    "serviceAccountProvisioned": false,
+    "proposedCustomPermissions": [
+      "firebaseauth.users.create",
+      "firebaseauth.users.get"
+    ],
+    "databaseAccess": "dedicated ACCOUNT_DATABASE_URL plus databaseAuthVariableOverride; no Firebase Realtime Database Admin or Editor grant",
+    "minInstances": 0,
+    "maxInstances": 1,
+    "memoryMiB": 256,
+    "timeoutSeconds": 30,
+    "requestBased": true
+  },
+  "accountEligibilityRisk": {
+    "confirmed": "Enabling email/password Auth permits public Firebase Auth sign-up requests unless a server-side Auth creation restriction is active; the registration invitation endpoint alone cannot constrain direct Auth REST/SDK calls.",
+    "currentMitigation": "Keep email/password provider disabled and all registration gates false.",
+    "requiredBeforeProviderEnablement": "Design, implement and validate a shared-project-compatible Firebase Authentication blocking control (or equivalent) that blocks unauthorized direct email/password account creation while preserving RTA Google sign-in. Test the raw Auth sign-up endpoint and the authorized Admin SDK provisioning flow in staging."
+  },
+  "staging": {
+    "hostingSite": "existing road-trip-arcade site",
+    "channel": "lovelysiren-account-test",
+    "channelCreated": false,
+    "hostname": null,
+    "noindex": true,
+    "authorizedDomain": "add exact generated host only after explicit approval"
+  },
+  "costControls": {
+    "proposedMonthlyAlertBudgetUsd": 10,
+    "alertThresholdPercentages": [25, 50, 75, 100],
+    "alertsOnlyAreNotASpendCap": true,
+    "spendCap": "defer until deployment-artifact inventory is available; service cap could pause shared RTA workloads",
+    "budgetCreated": false
+  }
+}
