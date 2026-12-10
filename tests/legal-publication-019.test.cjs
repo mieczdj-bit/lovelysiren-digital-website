@@ -21,7 +21,7 @@ test('Pass 019 published legal pages remain verifiable against the pre-020 produ
   ];
   for (const [sourcePath, pagePath] of pairs) {
     const source = read(sourcePath);
-    const page = execFileSync('git', ['show', `origin/main:${pagePath}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
+    const page = execFileSync('git', ['show', `64a419d1a535dc3fe42bb78ee86a67a4409c7847:${pagePath}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
     assert.ok(article(page), `${pagePath} has a legal article`);
     assert.equal(htmlText(article(page)), markdownText(source), `${pagePath} matches its publication source`);
     assert.doesNotMatch(page, /noindex,nofollow|Local review preview|RTA release-status review note|NOT APPROVED|NOT PUBLISHED|\[(?:SET ON APPROVED PUBLICATION|REPLACE EXISTING PLACEHOLDER)/i);
@@ -41,7 +41,7 @@ test('registry and publication record match final source and served HTML hashes'
   for (const item of record.documents) {
     assert.equal(item.publishedDate, '2026-11-04');
     assert.equal(item.contentSha256, sha(read(item.source)));
-    const deployedHtml = execFileSync('git', ['show', `origin/main:${pages[item.documentId]}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
+    const deployedHtml = execFileSync('git', ['show', `64a419d1a535dc3fe42bb78ee86a67a4409c7847:${pages[item.documentId]}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
     assert.equal(item.publishedHtmlSha256, sha(deployedHtml));
   }
   assert.deepEqual(record.documents.map((x) => x.documentId), ['website-privacy-v1.1', 'rta-privacy-v1.1', 'account-data-deletion-v1.0']);
