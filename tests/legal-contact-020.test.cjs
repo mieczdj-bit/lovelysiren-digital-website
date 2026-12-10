@@ -24,7 +24,7 @@ test('company information exposes only approved business details and purpose-spe
   for (const href of ['support.html', 'privacy.html', 'terms.html', 'delete-account.html']) assert.ok(company.includes(`href="${href}"`));
 });
 
-test('active revised legal artifacts have matching publication metadata and SHA-256 records', () => {
+test('published revised legal artifacts have matching publication metadata and SHA-256 records', () => {
   const registry = JSON.parse(read('legal/policy-versions.json'));
   const record = JSON.parse(read('legal/release-candidates/lsd-web-020.json'));
   const current = [registry.websiteTerms, registry.websitePrivacy, registry.accountDataDeletion];
@@ -34,16 +34,16 @@ test('active revised legal artifacts have matching publication metadata and SHA-
     'account-data-deletion-v1.1': 'delete-account.html',
   };
   for (const item of current) {
-    assert.equal(item.status, 'approved-pending-publication');
+    assert.equal(item.status, 'published');
     assert.equal(item.publicationApproved, true);
-    assert.equal(item.effectiveDate, null);
-    assert.equal(item.publishedDate ?? null, null);
+    assert.equal(item.effectiveDate, '2026-12-10');
+    assert.equal(item.publishedDate, '2026-12-10');
     const source = read(item.source);
     const page = read(pages[item.documentId]);
     assert.equal(item.contentSha256, sha(source));
-    assert.equal(item.candidateHtmlSha256, sha(page));
-    assert.equal(item.publishedHtmlSha256, null, 'publication hash is added only after deployment');
-    assert.ok(record.documents.some((entry) => entry.documentId === item.documentId && entry.contentSha256 === item.contentSha256 && entry.candidateHtmlSha256 === item.candidateHtmlSha256 && entry.publishedHtmlSha256 === null));
+    assert.equal(item.publishedHtmlSha256, sha(page));
+    assert.equal(item.status, 'published');
+    assert.ok(record.documents.some((entry) => entry.documentId === item.documentId && entry.contentSha256 === item.contentSha256 && entry.publishedHtmlSha256 === item.publishedHtmlSha256));
   }
   assert.equal(registry.websiteTerms.priorVersion.documentId, 'website-terms-v1.0');
   assert.equal(registry.websitePrivacy.priorVersion.documentId, 'website-privacy-v1.1');
@@ -94,10 +94,10 @@ test('RTA policy remains unchanged pending COPPA contact requirement resolution'
   assert.equal(record.unchangedLegalDocument.publishedHtmlSha256, sha(read('games/road-trip-arcade-privacy.html')));
 });
 
-test('Website Terms history does not assign a publication date to pending v1.1', () => {
+test('Website Terms history identifies current effective v1.1', () => {
   const history = read('legal/website-terms/index.html');
-  assert.match(history, /website-terms-v1\.1<\/a> — approved, pending publication; not yet effective/);
-  assert.doesNotMatch(history, /website-terms-v1\.1<\/a> — effective/);
+  assert.match(history, /website-terms-v1\.1<\/a> — effective December 10, 2026 \(current\)/);
+  assert.doesNotMatch(history, /website-terms-v1\.1<\/a> — approved, pending publication/);
   const snapshot = read('legal/website-terms/v1.1/index.html');
   assert.match(snapshot, /href="\.\.\/\.\.\/\.\.\/styles\.css"/);
   assert.match(snapshot, /href="\.\.\/\.\.\/\.\.\/company\.html">Company Information/);
