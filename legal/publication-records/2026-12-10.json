@@ -43,7 +43,7 @@
     "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
   },
   "verification": {
-    "sourceCommit": "pending final merge SHA",
+    "sourceCommit": "b1e4fd9cf039f9ab75356b4cb39a45e63b2dea94",
     "livePages": "PENDING_INDEPENDENT_GET_AND_HASH_CHECK",
     "rtaPrivacy": "UNCHANGED"
   },
