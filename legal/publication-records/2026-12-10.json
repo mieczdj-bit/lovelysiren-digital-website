@@ -1,0 +1,51 @@
+{
+  "release": "LSD-WEB-020A",
+  "publicationDate": "2026-12-10",
+  "approval": "Executive Producer previously authorized Pass 020A publication",
+  "documents": [
+    {
+      "documentId": "website-terms-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/terms.html",
+      "source": "legal/website-terms/v1.1/source.md",
+      "contentSha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+      "publishedHtmlSha256": "7108ebadd9acf426c24a5407954be59182ba26aa767bc470f0eb119e5dcff0c4"
+    },
+    {
+      "documentId": "website-privacy-v1.2",
+      "version": "1.2",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/privacy.html",
+      "source": "legal/website-privacy/v1.2/source.md",
+      "contentSha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+      "publishedHtmlSha256": "4279fee1fa34959d1a4dec3746d4173028ca5b71a7770ac6265253cf05add551"
+    },
+    {
+      "documentId": "account-data-deletion-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/delete-account.html",
+      "source": "legal/account-data-deletion/v1.1/source.md",
+      "contentSha256": "aa09c41be008cef0c9aa82fb7a01df2399390c5702696e17eed41f5c15ffdae5",
+      "publishedHtmlSha256": "acf4edb868ccaf5e9c969d090f59256df9e3a75033a48e5c093f4a025f568304"
+    }
+  ],
+  "unchangedLegalDocument": {
+    "documentId": "rta-privacy-v1.1",
+    "status": "not-revised-pending-contact-requirement-review",
+    "source": "legal/rta-privacy/v1.1/source.md",
+    "publishedUrl": "https://lovelysirendigital.com/games/road-trip-arcade-privacy.html",
+    "contentSha256": "fa35596abd88c330f57987fa005c97fbd2acdba782c1ec0df36a1d1e0a459ec6",
+    "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
+  },
+  "verification": {
+    "sourceCommit": "pending final merge SHA",
+    "livePages": "PENDING_INDEPENDENT_GET_AND_HASH_CHECK",
+    "rtaPrivacy": "UNCHANGED"
+  },
+  "notes": "This record identifies the intended approved publication source. Actual served bytes and deployment success require post-merge verification."
+}
