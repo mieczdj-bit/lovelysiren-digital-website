@@ -3,7 +3,7 @@
 - **Customer-facing website copy for:** `https://lovelysirendigital.com/delete-account.html`
 - **Version:** 1.1
 - **Document ID:** `account-data-deletion-v1.1`
-- **Publication date:** To be assigned on publication
+- **Publication date:** 2026-12-10
 
 LovelySiren Digital respects requests to review, correct or delete personal information associated with our games and account services.
 
