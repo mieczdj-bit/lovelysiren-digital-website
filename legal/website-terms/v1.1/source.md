@@ -1,7 +1,7 @@
 # LovelySiren Digital
 # Website Terms of Service
 
-- **Effective Date:** Pending publication
+- **Effective Date:** 2026-12-10
 - **Version:** 1.1
 - **Document ID:** `website-terms-v1.1`
 - **Website:** https://lovelysirendigital.com/
