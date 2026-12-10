@@ -2,7 +2,7 @@
 
 - **Version:** 1.2
 - **Document ID:** `website-privacy-v1.2`
-- **Effective date:** Pending publication
+- **Effective date:** 2026-12-10
 
 ## 1. What this policy covers
 
