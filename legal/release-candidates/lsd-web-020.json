@@ -1,0 +1,88 @@
+{
+  "authorization": "LSD-WEB-020A Website Producer Orders",
+  "documents": [
+    {
+      "documentId": "website-terms-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/terms.html",
+      "source": "legal/website-terms/v1.1/source.md",
+      "contentSha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+      "publishedHtmlSha256": "7108ebadd9acf426c24a5407954be59182ba26aa767bc470f0eb119e5dcff0c4",
+      "status": "published-current",
+      "candidateHtmlSha256": "39de387bed2fe09c5c4586b9f0cb2ee4db17f0e6ef20bf064de57c444589b40f"
+    },
+    {
+      "documentId": "website-privacy-v1.2",
+      "version": "1.2",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/privacy.html",
+      "source": "legal/website-privacy/v1.2/source.md",
+      "contentSha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+      "publishedHtmlSha256": "4279fee1fa34959d1a4dec3746d4173028ca5b71a7770ac6265253cf05add551",
+      "status": "published-current",
+      "candidateHtmlSha256": "38c9613ba0fc2f58e3804ae71bb70f79bda43905f7886da0ea52920467dbd2c0"
+    },
+    {
+      "documentId": "account-data-deletion-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/delete-account.html",
+      "source": "legal/account-data-deletion/v1.1/source.md",
+      "contentSha256": "aa09c41be008cef0c9aa82fb7a01df2399390c5702696e17eed41f5c15ffdae5",
+      "publishedHtmlSha256": "acf4edb868ccaf5e9c969d090f59256df9e3a75033a48e5c093f4a025f568304",
+      "status": "published-current",
+      "candidateHtmlSha256": "e204f5edf0ab97294d8aca2e46884fee6078068941029bc755d42824b04827a0"
+    }
+  ],
+  "unchangedLegalDocument": {
+    "documentId": "rta-privacy-v1.1",
+    "status": "not-revised-pending-contact-requirement-review",
+    "source": "legal/rta-privacy/v1.1/source.md",
+    "publishedUrl": "https://lovelysirendigital.com/games/road-trip-arcade-privacy.html",
+    "contentSha256": "fa35596abd88c330f57987fa005c97fbd2acdba782c1ec0df36a1d1e0a459ec6",
+    "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
+  },
+  "notes": [
+    "Website Terms v1.0 source, published snapshot, hash, and effective date are preserved unchanged.",
+    "RTA Privacy v1.1 page and source are unchanged from production main; no RTA Privacy correction is included while the child-privacy contact review remains open.",
+    "The three Website documents have final publication-date source bytes and hashes; public deployment verification is still required.",
+    "Record live URL status and served hashes after GitHub Pages deployment; source publication metadata alone does not prove live availability."
+  ],
+  "preparedDate": "2026-11-12",
+  "status": "source-prepared-for-approved-publication",
+  "legacyContactExceptions": [
+    {
+      "path": "games/road-trip-arcade-privacy.html",
+      "reason": "Unchanged published RTA Privacy v1.1; existing Gmail contact and street mailing address remain pending the separate RTA child-privacy/contact review."
+    },
+    {
+      "path": "legal/rta-privacy/v1.1/source.md",
+      "reason": "Source for the unchanged published RTA Privacy v1.1; historical contact details retained."
+    },
+    {
+      "path": "legal/archive/privacy-2026-10-05.html",
+      "reason": "Historical combined policy archive; historical Gmail address retained."
+    },
+    {
+      "path": "legal/website-terms/v1.0/source.md and legal/website-terms/v1.0/index.html",
+      "reason": "Superseded Website Terms v1.0 historical artifacts; prior contact details preserved."
+    },
+    {
+      "path": "legal/website-privacy/v1.1/source.md",
+      "reason": "Superseded Website Privacy v1.1 historical source; prior contact details preserved."
+    },
+    {
+      "path": "legal/account-data-deletion/v1.0/source.md",
+      "reason": "Superseded Account & Data Deletion v1.0 historical source; prior contact details preserved."
+    }
+  ],
+  "reviewItems": [
+    "Website Terms v1.1 and Website Privacy v1.2 omit the street mailing address that appeared in prior versions. Confirm this change is intended and that no applicable notice rule requires a mailing address before publication.",
+    "The unchanged published RTA Privacy v1.1 still displays the legacy Gmail contact and street mailing address. Its child-privacy/contact review remains separate and unresolved; this release does not revise it."
+  ],
+  "publishedDate": "2026-12-10"
+}

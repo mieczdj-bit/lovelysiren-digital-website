@@ -1,19 +1,66 @@
 {
   "websiteTerms": {
-    "documentId": "website-terms-v1.0",
-    "version": "1.0",
+    "documentId": "website-terms-v1.1",
+    "version": "1.1",
     "status": "published",
-    "effectiveDate": "2026-10-28",
-    "source": "legal/website-terms/v1.0/source.md",
+    "effectiveDate": "2026-12-10",
+    "source": "legal/website-terms/v1.1/source.md",
     "publicationApproved": true,
-    "contentSha256": "963bac3c70804f34e9aa184149b46c714d720e37ba6181529744d7d465ef44de"
+    "publishedUrl": "https://lovelysirendigital.com/terms.html",
+    "contentSha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+    "publishedHtmlSha256": "7108ebadd9acf426c24a5407954be59182ba26aa767bc470f0eb119e5dcff0c4",
+    "priorVersion": {
+      "documentId": "website-terms-v1.0",
+      "effectiveDate": "2026-10-28",
+      "source": "legal/website-terms/v1.0/source.md",
+      "contentSha256": "963bac3c70804f34e9aa184149b46c714d720e37ba6181529744d7d465ef44de"
+    },
+    "publishedDate": "2026-12-10",
+    "candidateHtmlSha256": "39de387bed2fe09c5c4586b9f0cb2ee4db17f0e6ef20bf064de57c444589b40f"
   },
   "publishedVersions": [
+    {
+      "documentId": "account-data-deletion-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/delete-account.html",
+      "source": "legal/account-data-deletion/v1.1/source.md",
+      "contentSha256": "aa09c41be008cef0c9aa82fb7a01df2399390c5702696e17eed41f5c15ffdae5",
+      "publishedHtmlSha256": "acf4edb868ccaf5e9c969d090f59256df9e3a75033a48e5c093f4a025f568304",
+      "status": "published-current",
+      "candidateHtmlSha256": "e204f5edf0ab97294d8aca2e46884fee6078068941029bc755d42824b04827a0"
+    },
+    {
+      "documentId": "website-privacy-v1.2",
+      "version": "1.2",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/privacy.html",
+      "source": "legal/website-privacy/v1.2/source.md",
+      "contentSha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+      "publishedHtmlSha256": "4279fee1fa34959d1a4dec3746d4173028ca5b71a7770ac6265253cf05add551",
+      "status": "published-current",
+      "candidateHtmlSha256": "38c9613ba0fc2f58e3804ae71bb70f79bda43905f7886da0ea52920467dbd2c0"
+    },
+    {
+      "documentId": "website-terms-v1.1",
+      "version": "1.1",
+      "effectiveDate": "2026-12-10",
+      "publishedDate": "2026-12-10",
+      "url": "https://lovelysirendigital.com/terms.html",
+      "source": "legal/website-terms/v1.1/source.md",
+      "contentSha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+      "publishedHtmlSha256": "7108ebadd9acf426c24a5407954be59182ba26aa767bc470f0eb119e5dcff0c4",
+      "status": "published-current",
+      "candidateHtmlSha256": "39de387bed2fe09c5c4586b9f0cb2ee4db17f0e6ef20bf064de57c444589b40f"
+    },
     {
       "documentId": "website-terms-v1.0",
       "effectiveDate": "2026-10-28",
       "url": "/legal/website-terms/v1.0/index.html",
-      "sha256": "963bac3c70804f34e9aa184149b46c714d720e37ba6181529744d7d465ef44de"
+      "sha256": "963bac3c70804f34e9aa184149b46c714d720e37ba6181529744d7d465ef44de",
+      "status": "superseded"
     },
     {
       "documentId": "website-privacy-v1.1",
@@ -22,7 +69,8 @@
       "publishedDate": "2026-11-04",
       "url": "https://lovelysirendigital.com/privacy.html",
       "contentSha256": "7b0378ecb5f9d7a98cde17bc98688ca99b6c6e672c2a327cb66778f5fb805d7f",
-      "publishedHtmlSha256": "288ecef4901a7af82bb7c77a1375b419d91ff84e7148cd094e862e598c4165f6"
+      "publishedHtmlSha256": "288ecef4901a7af82bb7c77a1375b419d91ff84e7148cd094e862e598c4165f6",
+      "status": "superseded"
     },
     {
       "documentId": "rta-privacy-v1.1",
@@ -31,7 +79,8 @@
       "publishedDate": "2026-11-04",
       "url": "https://lovelysirendigital.com/games/road-trip-arcade-privacy.html",
       "contentSha256": "fa35596abd88c330f57987fa005c97fbd2acdba782c1ec0df36a1d1e0a459ec6",
-      "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
+      "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01",
+      "status": "published-current"
     },
     {
       "documentId": "account-data-deletion-v1.0",
@@ -40,20 +89,28 @@
       "publishedDate": "2026-11-04",
       "url": "https://lovelysirendigital.com/delete-account.html",
       "contentSha256": "acd6959a3350cace5d271a5d0792ee99144e347238cf3cd310775ac6b9899483",
-      "publishedHtmlSha256": "7d139fbdba310c899237db2922a88d0ea041ac34a75babd555b7617067c268c7"
+      "publishedHtmlSha256": "7d139fbdba310c899237db2922a88d0ea041ac34a75babd555b7617067c268c7",
+      "status": "superseded"
     }
   ],
   "websitePrivacy": {
-    "documentId": "website-privacy-v1.1",
-    "version": "1.1",
+    "documentId": "website-privacy-v1.2",
+    "version": "1.2",
     "status": "published",
-    "effectiveDate": "2026-11-04",
-    "publishedDate": "2026-11-04",
-    "source": "legal/website-privacy/v1.1/source.md",
+    "effectiveDate": "2026-12-10",
+    "publishedDate": "2026-12-10",
+    "source": "legal/website-privacy/v1.2/source.md",
     "publicationApproved": true,
     "publishedUrl": "https://lovelysirendigital.com/privacy.html",
-    "contentSha256": "7b0378ecb5f9d7a98cde17bc98688ca99b6c6e672c2a327cb66778f5fb805d7f",
-    "publishedHtmlSha256": "288ecef4901a7af82bb7c77a1375b419d91ff84e7148cd094e862e598c4165f6"
+    "contentSha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+    "publishedHtmlSha256": "4279fee1fa34959d1a4dec3746d4173028ca5b71a7770ac6265253cf05add551",
+    "priorVersion": {
+      "documentId": "website-privacy-v1.1",
+      "effectiveDate": "2026-11-04",
+      "source": "legal/website-privacy/v1.1/source.md",
+      "contentSha256": "7b0378ecb5f9d7a98cde17bc98688ca99b6c6e672c2a327cb66778f5fb805d7f"
+    },
+    "candidateHtmlSha256": "38c9613ba0fc2f58e3804ae71bb70f79bda43905f7886da0ea52920467dbd2c0"
   },
   "rtaPrivacy": {
     "documentId": "rta-privacy-v1.1",
@@ -68,16 +125,23 @@
     "publishedHtmlSha256": "71631de16651f39b17a405ff8df71a6ae81d5912852197bc19e2e68208096e01"
   },
   "accountDataDeletion": {
-    "documentId": "account-data-deletion-v1.0",
-    "version": "1.0",
+    "documentId": "account-data-deletion-v1.1",
+    "version": "1.1",
     "status": "published",
-    "effectiveDate": null,
-    "publishedDate": "2026-11-04",
-    "source": "legal/account-data-deletion/v1.0/source.md",
+    "effectiveDate": "2026-12-10",
+    "publishedDate": "2026-12-10",
+    "source": "legal/account-data-deletion/v1.1/source.md",
     "publicationApproved": true,
     "publishedUrl": "https://lovelysirendigital.com/delete-account.html",
-    "contentSha256": "acd6959a3350cace5d271a5d0792ee99144e347238cf3cd310775ac6b9899483",
-    "publishedHtmlSha256": "7d139fbdba310c899237db2922a88d0ea041ac34a75babd555b7617067c268c7"
+    "contentSha256": "aa09c41be008cef0c9aa82fb7a01df2399390c5702696e17eed41f5c15ffdae5",
+    "publishedHtmlSha256": "acf4edb868ccaf5e9c969d090f59256df9e3a75033a48e5c093f4a025f568304",
+    "priorVersion": {
+      "documentId": "account-data-deletion-v1.0",
+      "publishedDate": "2026-11-04",
+      "source": "legal/account-data-deletion/v1.0/source.md",
+      "contentSha256": "acd6959a3350cace5d271a5d0792ee99144e347238cf3cd310775ac6b9899483"
+    },
+    "candidateHtmlSha256": "e204f5edf0ab97294d8aca2e46884fee6078068941029bc755d42824b04827a0"
   },
   "archivedCombinedPrivacy": {
     "documentId": "combined-privacy-2026-10-05",
