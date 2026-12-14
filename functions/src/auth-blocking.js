@@ -3,30 +3,27 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { initializeApp } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
 import { assertAccountPasswordProvisioning, assertAccountPasswordSignIn } from './auth-blocking-policy.js';
+import { resolveDeploymentConfig } from './deployment-config.js';
+
+const deployment = resolveDeploymentConfig();
 
 const options = {
   region: 'us-central1',
-  serviceAccount: 'lovelysiren-auth-guard@road-trip-arcade.iam.gserviceaccount.com',
+  serviceAccount: deployment.guardServiceAccount,
   minInstances: 0,
   maxInstances: 1,
   timeoutSeconds: 7,
   memory: '256MiB'
 };
 
-const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'road-trip-arcade';
+const {projectId,local,databaseURL}=deployment;
 const guardUid = 'lovelysiren-auth-guard';
-const local = process.env.FUNCTIONS_EMULATOR === 'true';
-const databaseURL = local
-  ? `https://${projectId}-default-rtdb.firebaseio.com`
-  : process.env.ACCOUNT_DATABASE_URL;
-if (!databaseURL) throw new Error('Dedicated account database URL is required for the auth guard');
 const guardApp = initializeApp({ projectId, databaseURL, databaseAuthVariableOverride: { uid: guardUid } }, 'lovelysiren-auth-guard');
 async function readPasswordAuthorization(uid) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid || '')) return null;
-  // Use a non-user identity. This prevents the ordinary guard request from
-  // presenting as an RTA user to the RTA default database's UID-based rules.
-  // It is only a code-level safeguard: any credential capable of choosing a
-  // rules override is not independently isolated from a shared RTDB project.
+  // The fixed override narrows this app's requests under the company RTDB
+  // rules. It is not a cross-project security boundary; project IAM separation
+  // and a live test of direct/caller-selected access are also required.
   try {
     const snapshot = await getDatabase(guardApp).ref(`lovelySirenAccountsV1/authAccess/${uid}`).get();
     return snapshot.exists() ? snapshot.val() : null;

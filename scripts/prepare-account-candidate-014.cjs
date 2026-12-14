@@ -1,7 +1,7 @@
 // Reproducible, offline registration-only candidate. Output is ignored under work/.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..');
-function replaceOnce(source,before,after,label){const at=source.indexOf(before);if(at<0||source.indexOf(before,at+before.length)>=0)throw Error(`Expected one ${label} source anchor`);return source.slice(0,at)+after+source.slice(at+before.length);}
+function replaceOnce(source,before,after,label){const at=source.indexOf(before);if(at<0||source.indexOf(before,at+before.length)>=0){if(label==='deployment project/emulator guard')throw Error('Pass 014 shared-project candidate is superseded by Pass 020 company-project separation');throw Error(`Expected one ${label} source anchor`);}return source.slice(0,at)+after+source.slice(at+before.length);}
 function build(){
  const folder=require('./prepare-staging-007.cjs').build();
  const backend=path.join(folder,'functions-account'),src=path.join(backend,'src');

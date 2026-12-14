@@ -102,41 +102,26 @@ await test('real Firebase emulators: controlled registration, ownership, verific
   await invite('rta-existing@example.test',{existingUid:'existing_rta_test_uid'});const g=await api('registration/prepare',body('rta-existing@example.test'));assert.equal(g.status,200);assert.equal(g.body.flow,'sign-in-existing');assert.equal((await api('registration/provision',{registrationGrant:g.body.registrationGrant,password})).status,403);
   const c=client('existing-rta-'+Date.now());await signInWithEmailAndPassword(c.auth,'rta-existing@example.test',password);const ct=await c.auth.currentUser.getIdToken();assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);const profile=await api('profile/read',{},ct);assert.equal(profile.status,200);assert.match(profile.body.profile.lovelySirenId,/^lsid_/);assert.deepEqual((await db.ref('users/existing_rta_test_uid').get()).val(),sentinel);assert.equal((await db.ref('playerIds/otter0042').get()).val(),'existing_rta_test_uid');await deleteApp(c.app);
  });
- await t.test('existing RTA Google UID explicitly enrolls once and resolves to the same canonical company ID',async t=>{
-  const email='rta-google-existing@example.test',c=client('google-enroll-'+Date.now()),credential=GoogleAuthProvider.credential(JSON.stringify({sub:'emulator-rta-google-subject-013',email,email_verified:true}));
-  const signed=await signInWithCredential(c.auth,credential),googleUid=signed.user.uid,googleToken=await signed.user.getIdToken(true);
-  let otherClient,otherUid;t.after(async()=>{const updates={};for(const path of [NAMESPACE+'/googleEnrollmentReservations/'+googleUid,'users/'+googleUid,'playerIds/roadfriend013','purchases/pass013_rta_sentinel'])updates[path]=null;await db.ref().update(updates);for(const group of ['profiles','identityByUid','identityClaims','uidByIdentity'])await db.ref(NAMESPACE+'/'+group+'/'+googleUid).remove();await db.ref(NAMESPACE+'/googleEnrollmentGrants').remove();await adminAuth.deleteUser(googleUid).catch(()=>{});if(otherUid)await adminAuth.deleteUser(otherUid).catch(()=>{});await deleteApp(c.app);if(otherClient)await deleteApp(otherClient.app);});
-  const rtaUser={displayName:'RTA Google Player 013',playerId:'RoadFriend013',marker:'keep-game-data'};await db.ref('users/'+googleUid).set(rtaUser);await db.ref('playerIds/roadfriend013').set(googleUid);await db.ref('purchases/pass013_rta_sentinel').set({ownerUid:googleUid,baseOwned:true,marker:'preserve-purchase'});
-  await invite(email,{existingUid:googleUid});const values=body(email);delete values.method;
-  const prepared=await api('registration/google/prepare',values);assert.equal(prepared.status,200);
-  assert.equal((await api('registration/google/prepare',values)).status,409,'a live per-UID enrollment reservation prevents parallel grant creation');
-  assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+googleUid).get()).exists(),false);
-  const registrationGrant=prepared.body.registrationGrant;assert.equal(prepared.body.flow,'existing-google-account');
-  const decoded=await adminAuth.verifyIdToken(googleToken,true);assert.equal(decoded.uid,googleUid);assert.equal(decoded.firebase.sign_in_provider,'google.com');
-  otherClient=client('google-enroll-mismatch-'+Date.now());const other=await signInWithCredential(otherClient.auth,GoogleAuthProvider.credential(JSON.stringify({sub:'emulator-other-google-subject-013',email:'other-google-013@example.test',email_verified:true})));otherUid=other.user.uid;assert.equal((await api('registration/google/complete',{registrationGrant},await other.user.getIdToken(true))).status,403);assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+otherUid).get()).exists(),false);
-  const simultaneous=await Promise.all(Array.from({length:6},()=>api('registration/google/complete',{registrationGrant},googleToken)));assert.ok(simultaneous.some(result=>result.status===200));assert.ok(simultaneous.every(result=>[200,409].includes(result.status)),JSON.stringify(simultaneous));
-  const profile=(await db.ref(NAMESPACE+'/profiles/'+googleUid).get()).val(),canonical=(await db.ref(NAMESPACE+'/identityByUid/'+googleUid).get()).val().lovelySirenId;
-  assert.equal(profile.firebaseUid,googleUid);assert.equal(profile.lovelySirenId,canonical);assert.equal(profile.state,'active');assert.equal(profile.policyAcceptance.termsVersion,config.policy.termsVersion);
-  const repeated=await api('registration/google/complete',{registrationGrant},googleToken);assert.equal(repeated.status,200);assert.equal(repeated.body.lovelySirenId,canonical);
-  const resolverConfig={...config,identityResolutionEnabled:true};await db.ref(NAMESPACE+'/controls/config').set(resolverConfig);
-  const issuedAt=Math.floor(Date.now()/1000),serviceClaims={iss:'https://accounts.google.com',sub:caller.subject,email:caller.email,email_verified:true,aud:audience,iat:issuedAt,exp:issuedAt+300};
-  const resolver=createIdentityResolver({db,auth:adminAuth,projectId:'demo-road-trip-arcade'}),handler=createIdentityHandler({resolve:resolver,authorizeService:createServiceAuthorizer({audience,callers:[caller],verify:async token=>token==='test-only-rta-service-token'?serviceClaims:null}),enabled:()=>true});
-  const resolved=await invoke(handler,{version:1,requestId:'rta_google_013',product:'rta',endUserIdToken:googleToken},{Authorization:'Bearer test-only-rta-service-token'});assert.equal(resolved.code,200);assert.equal(resolved.body.lovelySirenId,canonical);assert.equal(resolved.body.firebaseUid,googleUid);
-  assert.deepEqual((await db.ref('users/'+googleUid).get()).val(),rtaUser);assert.equal((await db.ref('playerIds/roadfriend013').get()).val(),googleUid);assert.deepEqual((await db.ref('purchases/pass013_rta_sentinel').get()).val(),{ownerUid:googleUid,baseOwned:true,marker:'preserve-purchase'});
-  assert.equal((await db.ref(NAMESPACE+'/identityByUid').get()).val()[googleUid].lovelySirenId,canonical);
-  await db.ref(NAMESPACE+'/controls/config').set(config);
+ await t.test('RTA Google users are not enrolled by reusing an RTA UID in the separate company project',async t=>{
+  const email='rta-google-existing@example.test',rtaUid='rta_google_uid_from_other_project';
+  const rtaUser={displayName:'RTA Google Player',playerId:'RoadFriend020',marker:'preserve-game-data'};
+  await db.ref('users/'+rtaUid).set(rtaUser);await db.ref('playerIds/roadfriend020').set(rtaUid);await db.ref('purchases/pass020_rta_sentinel').set({ownerUid:rtaUid,baseOwned:true,marker:'preserve-purchase'});
+  await invite(email,{existingUid:rtaUid});const values=body(email);delete values.method;
+  const result=await api('registration/google/prepare',values);assert.equal(result.status,403);assert.equal(result.body.error,'not-authorized');
+  assert.equal((await db.ref(NAMESPACE+'/profiles/'+rtaUid).get()).exists(),false);assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+rtaUid).get()).exists(),false);
+  assert.deepEqual((await db.ref('users/'+rtaUid).get()).val(),rtaUser);assert.equal((await db.ref('playerIds/roadfriend020').get()).val(),rtaUid);assert.deepEqual((await db.ref('purchases/pass020_rta_sentinel').get()).val(),{ownerUid:rtaUid,baseOwned:true,marker:'preserve-purchase'});
+  t.after(async()=>{for(const path of ['users/'+rtaUid,'playerIds/roadfriend020','purchases/pass020_rta_sentinel',NAMESPACE+'/testInvitations/'+hash(email.toLowerCase())])await db.ref(path).remove();});
  });
- await t.test('an un-enrolled RTA Google user cannot gain password sign-in by linking a password provider',async t=>{
-  const email='un-enrolled-link@example.test',c=client('un-enrolled-link-'+Date.now()),google=GoogleAuthProvider.credential(JSON.stringify({sub:'unenrolled-link-subject-019',email,email_verified:true}));
-  const session=await signInWithCredential(c.auth,google),uid=session.user.uid;t.after(async()=>{await adminAuth.deleteUser(uid).catch(()=>{});await deleteApp(c.app);});
-  try{await linkWithCredential(session.user,EmailAuthProvider.credential(email,'Unapproved linked passphrase 019!'));}catch(error){assert.ok(['auth/internal-error','auth/email-already-in-use'].includes(error.code));}
-  const linked=(await adminAuth.getUser(uid)).providerData.some(provider=>provider.providerId==='password');
-  await signOut(c.auth);
-  const passwordSignIn=await signInWithEmailAndPassword(c.auth,email,'Unapproved linked passphrase 019!').then(()=>({ok:true}),error=>({ok:false,error}));assert.equal(passwordSignIn.ok,false);if(linked)assert.equal(passwordSignIn.error.code,'auth/internal-error');
-  const googleAgain=await signInWithCredential(c.auth,google);assert.equal(googleAgain.user.uid,uid);
-  assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+uid).get()).exists(),false);
- });
- await t.test('failure after canonical allocation recovers without allocating a different ID',async()=>{
+ await t.test('company project blocks first-time Google creation and does not allocate a canonical identity',async t=>{
+  const email='direct-company-google@example.test',rtaUid='rta_google_user_preservation_fixture',c=client('company-google-denied-'+Date.now());
+  await db.ref('users/'+rtaUid).set({displayName:'RTA Google Player',marker:'preserve'});
+  const credential=GoogleAuthProvider.credential(JSON.stringify({sub:'company-project-google-denied-020',email,email_verified:true}));
+  const attempt=await signInWithCredential(c.auth,credential).then(()=>({ok:true}),error=>({ok:false,error}));assert.equal(attempt.ok,false);assert.equal(attempt.error.code,'auth/internal-error');
+  const byEmail=await adminAuth.getUserByEmail(email).then(()=>({exists:true}),()=>({exists:false}));assert.deepEqual(byEmail,{exists:false});
+  assert.equal((await db.ref(NAMESPACE+'/profiles/'+rtaUid).get()).exists(),false);assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+rtaUid).get()).exists(),false);
+  assert.deepEqual((await db.ref('users/'+rtaUid).get()).val(),{displayName:'RTA Google Player',marker:'preserve'});
+  t.after(async()=>{await db.ref('users/'+rtaUid).remove();await adminAuth.deleteUser('company-google-denied-020').catch(()=>{});await deleteApp(c.app);});
+ }); await t.test('failure after canonical allocation recovers without allocating a different ID',async()=>{
   await adminAuth.createUser({uid:'profile_retry_uid',email:'profile-retry@example.test',password,emailVerified:true});await invite('profile-retry@example.test',{existingUid:'profile_retry_uid'});const g=await api('registration/prepare',body('profile-retry@example.test'));const c=client('profile-retry-'+Date.now());await signInWithEmailAndPassword(c.auth,'profile-retry@example.test',password);const ct=await c.auth.currentUser.getIdToken();const decoded=await adminAuth.verifyIdToken(ct,true);
   let inject=true;const flakyDb={app:db.app,ref(path){const reference=db.ref(path);if(path!==NAMESPACE)return reference;return new Proxy(reference,{get(target,key){if(key==='transaction')return async(...args)=>{if(inject){inject=false;throw Error('Injected profile transaction interruption');}return target.transaction(...args);};const value=target[key];return typeof value==='function'?value.bind(target):value;}});}};
   const backend=createAccountBackend({db:flakyDb,auth:adminAuth});await assert.rejects(backend.complete({registrationGrant:g.body.registrationGrant},decoded));const firstId=(await db.ref(NAMESPACE+'/identityByUid/profile_retry_uid').get()).val().lovelySirenId;assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);assert.equal((await db.ref(NAMESPACE+'/profiles/profile_retry_uid').get()).val().lovelySirenId,firstId);await deleteApp(c.app);

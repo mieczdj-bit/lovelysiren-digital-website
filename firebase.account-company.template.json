@@ -1,0 +1,31 @@
+{
+  "functions": [
+    {
+      "source": "functions-account",
+      "codebase": "lovelysiren-account-company-020",
+      "ignore": ["node_modules", ".git", ".env*", "*.log"]
+    }
+  ],
+  "database": [
+    {
+      "target": "company-account",
+      "rules": "account-database-staging.review.rules.json"
+    }
+  ],
+  "hosting": [
+    {
+      "target": "company-account",
+      "public": "public",
+      "ignore": ["firebase.account-*.json", ".*", "**/.*", "**/node_modules/**", "**/*.map"],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
+            {"key": "X-Content-Type-Options", "value": "nosniff"}
+          ]
+        }
+      ]
+    }
+  ]
+}

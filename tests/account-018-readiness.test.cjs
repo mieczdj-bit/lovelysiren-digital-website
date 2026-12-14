@@ -28,7 +28,7 @@ test('account staging pins to the exact currently published Website Terms and Pr
  assert.match(config,/website-terms-v1\.1/);assert.match(config,/website-privacy-v1\.2/);
 });
 
-test('account runtime is pinned to a separate database and least-privilege service identity',()=>{
+test('Pass 018 evidence stays historical while current runtime requires explicit company-project binding',()=>{
  const candidate=json('staging/account-activation-018.review.json');
  const entry=read('functions/src/index.js');
  const reader=read('functions/src/fresh-reader.js');
@@ -37,10 +37,10 @@ test('account runtime is pinned to a separate database and least-privilege servi
  assert.equal(candidate.accountDatabase.status,'not created');assert.equal(candidate.accountDatabase.rtaDefaultDatabaseTarget,false);
  assert.equal(candidate.runtime.proposedServiceAccount,'lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com');
  assert.deepEqual(proposal.runtime.candidateRuntimePermissions,['firebaseauth.users.create','firebaseauth.users.get']);
- assert.match(entry,/serviceAccount:'lovelysiren-accounts-staging@road-trip-arcade\.iam\.gserviceaccount\.com'/);
+ assert.match(entry,/serviceAccount:apiServiceAccount/);assert.match(entry,/resolveDeploymentConfig\(\)/);
  assert.match(entry,/minInstances:0,maxInstances:1/);assert.match(entry,/ACCOUNT_TEST_API_ENABLED!=='true'/);
  assert.match(entry,/databaseAuthVariableOverride:\{uid:accountDatabaseServiceUid\}/);
- assert.match(reader,/process\.env\.ACCOUNT_DATABASE_URL/);assert.match(reader,/road-trip-arcade-lovelysiren-accounts-/);
+ assert.match(reader,/resolveDeploymentConfig\(\)/);assert.match(reader,/deployment\.projectId/);
  assert.match(runtime,/ACCOUNT_TEST_API_ENABLED=false/);assert.match(runtime,/IDENTITY_RESOLVER_ENABLED=false/);
  assert.equal(candidate.accountDatabase.rules,'firebase/account-database-staging.review.rules.json');
  assert.equal(candidate.activationControls.serviceEnabled,false);assert.equal(candidate.activationControls.registrationEnabled,false);

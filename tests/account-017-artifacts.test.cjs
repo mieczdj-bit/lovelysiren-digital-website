@@ -15,18 +15,13 @@ test('Pass 017 policy package is local, noindex, unchanged and explicit about un
  const source=fs.readFileSync(path.join(root,'legal/producer-015/archive/privacy-2026-10-05-combined.html'),'utf8');const main=source.slice(source.indexOf('<main>'),source.indexOf('</main>')+'</main>'.length);assert.ok(archive.includes(main));assert.match(archive,/combined Privacy Policy effective October 5, 2026/);
  assert.match(rta,/Complete automatic removal of all online RTA records is not currently available/);
 });
-test('Pass 017 staging config is isolated, deny-by-default, noindex and inactive',()=>{
- const folder=require('../scripts/prepare-account-staging-017.cjs').build();
- const config=JSON.parse(fs.readFileSync(path.join(folder,'firebase.account-017.json'),'utf8'));
- assert.equal(config.hosting[0].target,'account-staging');assert.equal(config.database[0].target,'account-staging');assert.equal(config.functions[0].source,'functions-account');
- const controls=JSON.parse(fs.readFileSync(path.join(folder,'account-017-controls.review.json'),'utf8'));
- for(const [name,value]of Object.entries(controls.account))if(typeof value==='boolean')assert.equal(value,false,name);
+test('Pass 017 shared-project staging generator is superseded by Pass 020 company-project separation',()=>{
+ assert.throws(()=>require('../scripts/prepare-account-staging-017.cjs').build(),/Pass 014 shared-project candidate is superseded by Pass 020 company-project separation/);
+ const config=JSON.parse(fs.readFileSync(path.join(root,'firebase.account-company.template.json'),'utf8'));
+ assert.equal(config.hosting[0].target,'company-account');assert.equal(config.database[0].target,'company-account');assert.equal(config.functions[0].codebase,'lovelysiren-account-company-020');
  const registry=JSON.parse(fs.readFileSync(path.join(root,'legal/policy-versions.json'),'utf8'));
- assert.equal(controls.policies.approved,false);assert.equal(controls.policies.terms.documentId,registry.websiteTerms.documentId);assert.equal(controls.policies.terms.sha256,registry.websiteTerms.contentSha256);assert.equal(controls.policies.privacy.documentId,registry.websitePrivacy.documentId);assert.equal(controls.policies.privacy.sha256,registry.websitePrivacy.contentSha256);assert.equal(controls.policies.privacy.approved,true);assert.equal(controls.database.defaultRtaRulesUntouched,true);
  const client=JSON.parse(fs.readFileSync(path.join(root,'staging/client-config.review.json'),'utf8'));
  assert.equal(client.policies.termsVersion,registry.websiteTerms.documentId);assert.equal(client.policies.privacyVersion,registry.websitePrivacy.documentId);assert.equal(client.registrationEnabled,false);assert.equal(client.enabled,false);
- assert.ok(config.hosting[0].headers.some(x=>x.headers.some(h=>h.key==='X-Robots-Tag'&&h.value.includes('noindex'))));
- const rules=JSON.parse(fs.readFileSync(path.join(folder,'account-database-staging.review.rules.json'),'utf8'));assert.match(rules.rules['.read'],/lovelysiren-account-service/);assert.match(rules.rules['.write'],/lovelysiren-account-service/);
- assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder,'account-database-staging.deny-all.rollback.json'),'utf8')).rules,{'.read':false,'.write':false});
- const files=fs.readdirSync(folder,{recursive:true}).filter(x=>String(x).includes('firebase.account-017'));assert.ok(files.length>=2);
+ const rules=JSON.parse(fs.readFileSync(path.join(root,'firebase/account-database-staging.review.rules.json'),'utf8'));assert.match(rules.rules.lovelySirenAccountsV1['.read'],/lovelysiren-account-service/);assert.match(rules.rules.lovelySirenAccountsV1['.write'],/lovelysiren-account-service/);
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,'firebase/account-database-staging.deny-all.rollback.json'),'utf8')).rules,{'.read':false,'.write':false});
 });

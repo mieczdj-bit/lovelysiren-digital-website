@@ -8,19 +8,19 @@ const event = (phase, provider, data = {}) => ({
   data: { providerId: provider, ...data }
 });
 
-test('beforeCreate preserves RTA Google creation and rejects direct email/password creation', () => {
-  assert.equal(assertAccountPasswordProvisioning(event('beforeCreate', 'google.com')).allowed, true);
+test('beforeCreate rejects every client-side company signup provider; RTA auth is isolated in its own project', () => {
   for (const provider of ['password', 'anonymous', 'custom', 'facebook.com', 'unknown']) {
     const result = assertAccountPasswordProvisioning(event('beforeCreate', provider));
     assert.equal(result.allowed, false, provider);
-    assert.equal(result.reason, 'password-creation-server-only');
+    assert.equal(result.reason, 'company-provisioning-server-only');
   }
+  assert.equal(assertAccountPasswordProvisioning(event('beforeCreate', 'google.com')).allowed, false);
   assert.equal(authProviderForEvent(event('beforeCreate', 'password')), 'password');
 });
 
-test('beforeSignIn preserves RTA Google at every company lifecycle state and requires a UID-bound server authorization record for password', () => {
-  assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'rta-google-user' })).allowed, true);
-  assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'rta-google-user' }), null).allowed, true);
+test('beforeSignIn allows existing company Google credentials while password requires a UID-bound server authorization record', () => {
+  assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'company-google-user' })).allowed, true);
+  assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'company-google-user' }), null).allowed, true);
   assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'account-a' }), { uid: 'account-a', state: 'active' }).allowed, true);
   for (const state of ['active', 'pendingVerification', 'closing', 'deletionBlocked', 'deleted', 'disabled']) {
     assert.equal(assertAccountPasswordSignIn(event('beforeSignIn', 'google.com', { uid: 'account-a' }), { uid: 'account-a', state }).allowed, true, state);

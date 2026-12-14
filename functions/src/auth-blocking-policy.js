@@ -10,21 +10,18 @@ export function authProviderForEvent(event) {
 
 export function assertAccountPasswordProvisioning(event) {
   const provider = authProviderForEvent(event);
-  // Google creation must remain available to the existing RTA apps. All other
-  // client-side account creation is denied; the invitation backend uses the
-  // Admin SDK, which does not invoke Identity Platform blocking functions.
-  if (provider === 'google.com') return { allowed: true, provider };
-  return { allowed: false, provider, reason: 'password-creation-server-only' };
+  // All company-project end-user signup is closed. Invitation provisioning
+  // uses the Admin SDK; RTA Google signup remains in RTA's separate project.
+  return { allowed: false, provider, reason: 'company-provisioning-server-only' };
 }
-
 export function assertAccountPasswordSignIn(event, authorization, now = Date.now()) {
   const provider = authProviderForEvent(event);
   const user = event?.data || event?.user || {};
   const state = authorization?.state;
   if (provider === 'google.com') {
-    // Company lifecycle state gates LovelySiren API access, not the shared
-    // Firebase Google credential used by RTA. Preserve that product sign-in.
-    return { allowed: true, provider, ...(authorization?.uid === user.uid ? { state } : {}), reason: 'rta-google-sign-in-preserved' };
+    // This is an existing company-project user/provider. New company
+    // identities are rejected by beforeCreate; RTA uses a different project.
+    return { allowed: true, provider, ...(authorization?.uid === user.uid ? { state } : {}), reason: 'existing-company-google-sign-in' };
   }
   if (provider !== 'password') return { allowed: false, provider, reason: 'provider-not-approved' };
   const authorized = authorization?.uid === user.uid && ENROLLMENT_STATES.has(state) &&

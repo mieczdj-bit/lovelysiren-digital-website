@@ -67,7 +67,7 @@ test('older Pass 007 policy transition draft points to current publications but 
   assert.equal(plan.draftHashMustNotAuthorizeConsent, true);
 });
 
-test('static staging bundle excludes private files and packages only the account API with its isolated runtime identity', () => {
+test('static staging bundle excludes private files and packages only the account API with an unbound company identity', () => {
   for (const bad of ['../secret', '.git/config', 'work/backup.json', 'audit/report.md', 'drafts/privacy.html', 'functions/src/index.js', 'node_modules/x.js', 'tests/fixture.js', 'scripts/x.js', 'legal/policy-versions.json', 'account/.env', 'x\\..\\secret']) assert.equal(safePublicPath(bad), false, bad);
   const dest = build();
   const manifest = JSON.parse(readFileSync(path.join(dest, 'manifest.json')));
@@ -81,8 +81,8 @@ test('static staging bundle excludes private files and packages only the account
   const code = readFileSync(path.join(dest, 'functions-account/src/index.js'), 'utf8');
   assert.deepEqual([...code.matchAll(/export const (\w+)/g)].map(match => match[1]), ['lovelysirenAccountsApi']);
   assert.ok(!code.includes('lovelysirenBeforeUserCreated'));
-  assert.ok(code.includes("serviceAccount:'lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com'"));
-  for (const file of ['auth-blocking-policy.js', 'lifecycle.js']) assert.ok(existsSync(path.join(dest, 'functions-account/src', file)));
+  assert.ok(code.includes('serviceAccount:apiServiceAccount'));
+  for (const file of ['auth-blocking-policy.js', 'lifecycle.js', 'deployment-config.js']) assert.ok(existsSync(path.join(dest, 'functions-account/src', file)));
 });
 
 test('static review bundle contains complete current-page navigation and its account controls remain off', () => {
@@ -115,5 +115,5 @@ test('runtime contract targets Node 22 and module discovery includes the prepare
   assert.equal(json('functions/package.json').engines.node, '22');
   const code = "const m=await import('./functions/src/index.js');const expected='lovelysirenAccountsApi,lovelysirenBeforeUserCreated,lovelysirenBeforeUserSignedIn,lovelysirenIdentityApi';if(Object.keys(m).sort().join(',')!==expected)throw Error('Unexpected exports: '+Object.keys(m).sort().join(','));console.log('Account functions and blocking guards load on '+process.version);";
   const result = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: root, encoding: 'utf8', env: { ...process.env, GCLOUD_PROJECT: 'demo-road-trip-arcade', GOOGLE_CLOUD_PROJECT: 'demo-road-trip-arcade', FUNCTIONS_EMULATOR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:19099', FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:19000', ACCOUNT_TEST_API_ENABLED: 'false', IDENTITY_RESOLVER_ENABLED: 'false', IDENTITY_SERVICE_CALLERS: '[]' } });
-  assert.ok(result.includes('Account functions and blocking guards load on v22'));
+  assert.ok(result.includes('Account functions and blocking guards load on '+process.version));
 });
