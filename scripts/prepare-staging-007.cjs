@@ -8,13 +8,13 @@ function build(){const spec=JSON.parse(fs.readFileSync(path.join(root,'staging/a
  const input=fs.readFileSync(path.join(root,'functions/src/index.js'),'utf8');
  const start=input.indexOf('let identityCallers;'),end=input.indexOf('const anonymous=',start);
  if(start<0||end<start)throw Error('Unexpected function entry layout; review extraction');
- let entry=(input.slice(0,start)+input.slice(end)).replace(/^import .* from '\.\/identity(?:-service-auth)?\.js';\r?\n/gm,'');
+ let entry=(input.slice(0,start)+input.slice(end)).replace(/^import .* from '\.\/identity(?:-service-auth)?\.js';\r?\n/gm,'').replace(/^import '\.\/auth-blocking\.js';\r?\n/gm,'').replace(/^export \{[^}]+\} from '\.\/auth-blocking\.js';\r?\n/gm,'');
  if(entry.includes('identity')||!entry.includes('export const lovelysirenAccountsApi='))throw Error('Account-only export isolation failed');
  // Candidate runtime identity only; this account does not yet exist and has no grants.
  const options="onRequest({region:'us-central1',serviceAccount:'lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com',minInstances:0,maxInstances:1";
  if(!entry.includes(options))throw Error('Function options changed; review runtime identity and cost bounds');
  const backend=path.join(dest,'functions-account');fs.mkdirSync(path.join(backend,'src'),{recursive:true});fs.writeFileSync(path.join(backend,'src/index.js'),entry);
- for(const file of ['src/accounts.js','src/lifecycle.js','src/fresh-reader.js','src/contact-preferences.js','src/maintenance.js','package.json','package-lock.json'])fs.copyFileSync(path.join(root,'functions',file),path.join(backend,file));
+ for(const file of ['src/accounts.js','src/lifecycle.js','src/fresh-reader.js','src/contact-preferences.js','src/maintenance.js','src/auth-blocking-policy.js','package.json','package-lock.json'])fs.copyFileSync(path.join(root,'functions',file),path.join(backend,file));
  fs.writeFileSync(path.join(dest,'manifest.json'),JSON.stringify({status:'LOCAL REVIEW ONLY — NOT DEPLOYED',publicFiles:manifest,backendExports:['lovelysirenAccountsApi'],identityExportAbsent:true,activation:false},null,2)+'\n');
  console.log(JSON.stringify({artifact:dest,publicFiles:manifest.length,backendExports:['lovelysirenAccountsApi'],activation:false}));return dest;
 }

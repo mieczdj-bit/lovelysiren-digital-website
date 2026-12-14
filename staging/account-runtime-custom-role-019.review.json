@@ -1,0 +1,21 @@
+{
+  "status": "PROPOSAL ONLY — DO NOT CREATE OR GRANT WITHOUT EXECUTIVE PRODUCER APPROVAL",
+  "title": "LovelySiren Account controlled provisioning runtime",
+  "description": "Candidate minimal Firebase Authentication permissions for the invitation-gated API runtime.",
+  "stage": "projects/road-trip-arcade",
+  "permissions": [
+    "firebaseauth.users.create",
+    "firebaseauth.users.get"
+  ],
+  "explicitlyExcluded": [
+    "firebaseauth.users.update",
+    "firebaseauth.users.delete",
+    "firebaseauth.configs.update",
+    "firebasedatabase.*",
+    "roles/firebaseauth.admin",
+    "roles/firebase.admin",
+    "roles/editor",
+    "roles/owner"
+  ],
+  "limitation": "Firebase Authentication create/get permissions are project-wide, not limited by this custom role to LovelySiren users or an Auth tenant. Because RTA and LovelySiren share the project, this role can create/read RTA Auth users if the account runtime is compromised. No live grant is authorized; treat this as an activation blocker until a separate Auth project or other enforceable isolation design is approved and compatibility-tested."
+}

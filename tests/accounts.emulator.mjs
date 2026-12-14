@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {readFileSync} from 'node:fs';
-import {initializeApp as initClient,deleteApp} from 'firebase/app';import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword,sendEmailVerification,applyActionCode,reload,sendPasswordResetEmail,confirmPasswordReset,signOut,GoogleAuthProvider,linkWithCredential,signInWithCredential} from 'firebase/auth';
+import {initializeApp as initClient,deleteApp} from 'firebase/app';import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword,signInWithCustomToken,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload,sendPasswordResetEmail,confirmPasswordReset,signOut,GoogleAuthProvider,EmailAuthProvider,linkWithCredential,signInWithCredential} from 'firebase/auth';
 import {pruneExpiredCapabilities} from '../functions/src/maintenance.js';
 import {createIdentityResolver,createIdentityHandler} from '../functions/src/identity.js';import {createServiceAuthorizer} from '../functions/src/identity-service-auth.js';import {audience,caller,invoke} from './identity-fixtures.mjs';
 import {hash,NAMESPACE,createAccountBackend} from '../functions/src/accounts.js';
@@ -15,6 +15,14 @@ async function action(email,type){const res=await fetch('http://127.0.0.1:19099/
 await test('real Firebase emulators: controlled registration, ownership, verification, recovery and RTA compatibility',async t=>{
  await fetch('http://127.0.0.1:19099/emulator/v1/projects/demo-road-trip-arcade/accounts',{method:'DELETE'});
  await db.ref(NAMESPACE).remove();await db.ref(NAMESPACE+'/controls/config').set(config);
+ await test('emulated beforeCreate blocking denies direct SDK and REST password signup before Auth records are created',async()=>{
+  const raw=client('direct-signup-'+Date.now());
+  await assert.rejects(createUserWithEmailAndPassword(raw.auth,'raw-direct-signup@example.test',password),error=>error.code==='auth/internal-error');
+  await assert.rejects(adminAuth.getUserByEmail('raw-direct-signup@example.test'),error=>error.code==='auth/user-not-found');
+  const rest=await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator-test-key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'raw-rest-signup@example.test',password,returnSecureToken:true})});
+  assert.equal(rest.ok,false);await assert.rejects(adminAuth.getUserByEmail('raw-rest-signup@example.test'),error=>error.code==='auth/user-not-found');
+  await deleteApp(raw.app);
+ });
  const sentinel={displayName:'Existing RTA Player',playerId:'Otter0042',createdAt:123};await db.ref('users/existing_rta_test_uid').set(sentinel);await db.ref('playerIds/otter0042').set('existing_rta_test_uid');await db.ref('playerIdClaims/existing_rta_test_uid').set('Otter0042');
  await adminAuth.createUser({uid:'existing_rta_test_uid',email:'rta-existing@example.test',password,emailVerified:true,displayName:'Existing RTA Player'}).catch(e=>{if(e.code!=='auth/uid-already-exists')throw e;});
  const a=client('emulator-a-'+Date.now());let grant,token,uid,id;
@@ -28,11 +36,13 @@ await test('real Firebase emulators: controlled registration, ownership, verific
  await t.test('allowed invitation provisions a real emulator Auth user, without storing DOB or password',async()=>{
   await invite('captain-a@example.test');const prepared=await api('registration/prepare',body('captain-a@example.test'));assert.equal(prepared.status,200);grant=prepared.body.registrationGrant;assert.equal(prepared.body.flow,'controlled-provisioning');
   const provision=await api('registration/provision',{registrationGrant:grant,password});assert.equal(provision.status,200);
+  let userRecord=await adminAuth.getUserByEmail('captain-a@example.test');assert.equal((await db.ref(`${NAMESPACE}/authAccess/${userRecord.uid}`).get()).val().state,'provisioned');
   const login=await signInWithEmailAndPassword(a.auth,'captain-a@example.test',password);uid=login.user.uid;token=await login.user.getIdToken();
   const grants=JSON.stringify((await db.ref(NAMESPACE+'/registrationGrants').get()).val());assert.equal(grants.includes(password),false);assert.equal(grants.includes('1990-01-01'),false);
  });
  await t.test('simultaneous completion and retries allocate one immutable company ID',async()=>{
   const results=await Promise.all(Array.from({length:6},()=>api('registration/complete',{registrationGrant:grant},token)));assert.ok(results.every(r=>r.status===200),JSON.stringify(results));
+  assert.equal((await db.ref(`${NAMESPACE}/authAccess/${uid}`).get()).val().state,'pendingVerification');
   const identity=(await db.ref(NAMESPACE+'/identityByUid/'+uid).get()).val();id=identity.lovelySirenId;assert.match(id,/^lsid_[0-9a-f-]{36}$/);assert.equal((await db.ref(NAMESPACE+'/uidByIdentity/'+id).get()).val(),uid);
   assert.equal((await api('registration/complete',{registrationGrant:grant},token)).status,200);assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+uid).get()).val().lovelySirenId,id);
  });
@@ -52,7 +62,7 @@ await test('real Firebase emulators: controlled registration, ownership, verific
   await sendPasswordResetEmail(a.auth,'captain-a@example.test');const code=await action('captain-a@example.test','PASSWORD_RESET');assert.ok(code?.oobCode);const updated='A new emulator passphrase 456!';await confirmPasswordReset(a.auth,code.oobCode,updated);await signInWithEmailAndPassword(a.auth,'captain-a@example.test',updated);token=await a.auth.currentUser.getIdToken(true);assert.equal((await api('profile/read',{},token)).body.profile.lovelySirenId,id);
  });
  await t.test('cross-account access and direct client writes are denied by backend and actual RTDB rules',async()=>{
-  await adminAuth.createUser({uid:'unapproved_test_uid',email:'unapproved@example.test',password,emailVerified:true});const b=client('emulator-b-'+Date.now());await signInWithEmailAndPassword(b.auth,'unapproved@example.test',password);const bt=await b.auth.currentUser.getIdToken();assert.equal((await api('profile/read',{},bt)).status,403);assert.equal((await api('registration/complete',{registrationGrant:grant},bt)).status,403);assert.equal((await api('profile/read',{uid},token)).status,400);
+  await adminAuth.createUser({uid:'unapproved_test_uid',email:'unapproved@example.test',password,emailVerified:true});const b=client('emulator-b-'+Date.now());await assert.rejects(signInWithEmailAndPassword(b.auth,'unapproved@example.test',password),error=>error.code==='auth/internal-error');await signInWithCustomToken(b.auth,await adminAuth.createCustomToken('unapproved_test_uid'));const bt=await b.auth.currentUser.getIdToken();assert.equal((await api('profile/read',{},bt)).status,403);assert.equal((await api('registration/complete',{registrationGrant:grant},bt)).status,403);assert.equal((await api('profile/read',{uid},token)).status,400);
   for(const method of ['GET','PUT']){const res=await fetch(`http://127.0.0.1:19000/${NAMESPACE}/identityByUid/${uid}.json?ns=demo-road-trip-arcade-default-rtdb&auth=${bt}`,{method,...(method==='PUT'?{body:JSON.stringify({lovelySirenId:'stolen'})}:{})});assert.equal(res.status,401);}
   await deleteApp(b.app);
  });
@@ -62,17 +72,17 @@ await test('real Firebase emulators: controlled registration, ownership, verific
  });
  await t.test('identity collision and interrupted reservation recover without a second ID',async()=>{
   const backend=createAccountBackend({db,auth:adminAuth});await db.ref(NAMESPACE+'/identityClaims/recover_test_uid').set({lovelySirenId:'lsid_recovered',createdAt:123});await db.ref(NAMESPACE+'/uidByIdentity/lsid_recovered').set('recover_test_uid');
-  await invite('recover@example.test',{existingUid:'recover_test_uid'});await adminAuth.createUser({uid:'recover_test_uid',email:'recover@example.test',password,emailVerified:true});const c=client('recover-'+Date.now());await signInWithEmailAndPassword(c.auth,'recover@example.test',password);const ct=await c.auth.currentUser.getIdToken();const g=await api('registration/prepare',body('recover@example.test'));assert.equal(g.status,200);assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);assert.equal((await db.ref(NAMESPACE+'/identityByUid/recover_test_uid').get()).val().lovelySirenId,'lsid_recovered');await deleteApp(c.app);
+  await invite('recover@example.test',{existingUid:'recover_test_uid'});await adminAuth.createUser({uid:'recover_test_uid',email:'recover@example.test',password,emailVerified:true});const g=await api('registration/prepare',body('recover@example.test'));assert.equal(g.status,200);const c=client('recover-'+Date.now());await signInWithEmailAndPassword(c.auth,'recover@example.test',password);const ct=await c.auth.currentUser.getIdToken();assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);assert.equal((await db.ref(NAMESPACE+'/identityByUid/recover_test_uid').get()).val().lovelySirenId,'lsid_recovered');await deleteApp(c.app);
  });
  await t.test('real Auth emulator Google linking preserves UID; duplicate provider is rejected',async()=>{
   const linkGrant=await api('providers/google/prepare',{},token);assert.equal(linkGrant.status,200);
   const credential=GoogleAuthProvider.credential(JSON.stringify({sub:'emulator-google-owner-a',email:'google-a@example.test',email_verified:true}));
   await linkWithCredential(a.auth.currentUser,credential);token=await a.auth.currentUser.getIdToken(true);assert.equal((await api('providers/google/complete',{linkGrant:linkGrant.body.linkGrant},token)).status,200);assert.equal((await api('profile/read',{},token)).body.profile.lovelySirenId,id);
-  await invite('unapproved@example.test',{existingUid:'unapproved_test_uid'});const b=client('link-conflict-'+Date.now());await signInWithEmailAndPassword(b.auth,'unapproved@example.test',password);let bt=await b.auth.currentUser.getIdToken();const setup=await api('registration/prepare',body('unapproved@example.test'));assert.equal((await api('registration/complete',{registrationGrant:setup.body.registrationGrant},bt)).status,200);const bId=(await api('profile/read',{},bt)).body.profile.lovelySirenId;
+  await invite('unapproved@example.test',{existingUid:'unapproved_test_uid'});const setup=await api('registration/prepare',body('unapproved@example.test'));const b=client('link-conflict-'+Date.now());await signInWithEmailAndPassword(b.auth,'unapproved@example.test',password);let bt=await b.auth.currentUser.getIdToken();assert.equal((await api('registration/complete',{registrationGrant:setup.body.registrationGrant},bt)).status,200);const bId=(await api('profile/read',{},bt)).body.profile.lovelySirenId;
   const bg=await api('providers/google/prepare',{},bt);assert.equal(bg.status,200);await assert.rejects(linkWithCredential(b.auth.currentUser,credential),e=>e.code==='auth/credential-already-in-use');bt=await b.auth.currentUser.getIdToken(true);assert.equal((await api('providers/google/complete',{linkGrant:bg.body.linkGrant},bt)).status,403);assert.equal((await api('profile/read',{},bt)).body.profile.lovelySirenId,bId);assert.notEqual(bId,id);await deleteApp(b.app);
  });
  await t.test('forced ID collision retries without taking ownership of another UID',async()=>{
-  await adminAuth.createUser({uid:'collision_test_uid',email:'collision@example.test',password,emailVerified:true});await invite('collision@example.test',{existingUid:'collision_test_uid'});const c=client('collision-'+Date.now());await signInWithEmailAndPassword(c.auth,'collision@example.test',password);const ct=await c.auth.currentUser.getIdToken();const decoded=await adminAuth.verifyIdToken(ct,true);const g=await api('registration/prepare',body('collision@example.test'));
+  await adminAuth.createUser({uid:'collision_test_uid',email:'collision@example.test',password,emailVerified:true});await invite('collision@example.test',{existingUid:'collision_test_uid'});const g=await api('registration/prepare',body('collision@example.test'));const c=client('collision-'+Date.now());await signInWithEmailAndPassword(c.auth,'collision@example.test',password);const ct=await c.auth.currentUser.getIdToken();const decoded=await adminAuth.verifyIdToken(ct,true);
   await db.ref(NAMESPACE+'/uidByIdentity/lsid_collision_fixed').set('different_uid');let first=true;const backend=createAccountBackend({db,auth:adminAuth,uuid:()=>{if(first){first=false;return 'collision_fixed';}return 'recovered_'+Date.now();}});await backend.complete({registrationGrant:g.body.registrationGrant},decoded);
   assert.equal((await db.ref(NAMESPACE+'/uidByIdentity/lsid_collision_fixed').get()).val(),'different_uid');assert.notEqual((await db.ref(NAMESPACE+'/identityByUid/collision_test_uid').get()).val().lovelySirenId,'lsid_collision_fixed');await deleteApp(c.app);
  });
@@ -116,8 +126,18 @@ await test('real Firebase emulators: controlled registration, ownership, verific
   assert.equal((await db.ref(NAMESPACE+'/identityByUid').get()).val()[googleUid].lovelySirenId,canonical);
   await db.ref(NAMESPACE+'/controls/config').set(config);
  });
+ await t.test('an un-enrolled RTA Google user cannot gain password sign-in by linking a password provider',async t=>{
+  const email='un-enrolled-link@example.test',c=client('un-enrolled-link-'+Date.now()),google=GoogleAuthProvider.credential(JSON.stringify({sub:'unenrolled-link-subject-019',email,email_verified:true}));
+  const session=await signInWithCredential(c.auth,google),uid=session.user.uid;t.after(async()=>{await adminAuth.deleteUser(uid).catch(()=>{});await deleteApp(c.app);});
+  try{await linkWithCredential(session.user,EmailAuthProvider.credential(email,'Unapproved linked passphrase 019!'));}catch(error){assert.ok(['auth/internal-error','auth/email-already-in-use'].includes(error.code));}
+  const linked=(await adminAuth.getUser(uid)).providerData.some(provider=>provider.providerId==='password');
+  await signOut(c.auth);
+  const passwordSignIn=await signInWithEmailAndPassword(c.auth,email,'Unapproved linked passphrase 019!').then(()=>({ok:true}),error=>({ok:false,error}));assert.equal(passwordSignIn.ok,false);if(linked)assert.equal(passwordSignIn.error.code,'auth/internal-error');
+  const googleAgain=await signInWithCredential(c.auth,google);assert.equal(googleAgain.user.uid,uid);
+  assert.equal((await db.ref(NAMESPACE+'/identityByUid/'+uid).get()).exists(),false);
+ });
  await t.test('failure after canonical allocation recovers without allocating a different ID',async()=>{
-  await adminAuth.createUser({uid:'profile_retry_uid',email:'profile-retry@example.test',password,emailVerified:true});await invite('profile-retry@example.test',{existingUid:'profile_retry_uid'});const c=client('profile-retry-'+Date.now());await signInWithEmailAndPassword(c.auth,'profile-retry@example.test',password);const ct=await c.auth.currentUser.getIdToken();const decoded=await adminAuth.verifyIdToken(ct,true);const g=await api('registration/prepare',body('profile-retry@example.test'));
+  await adminAuth.createUser({uid:'profile_retry_uid',email:'profile-retry@example.test',password,emailVerified:true});await invite('profile-retry@example.test',{existingUid:'profile_retry_uid'});const g=await api('registration/prepare',body('profile-retry@example.test'));const c=client('profile-retry-'+Date.now());await signInWithEmailAndPassword(c.auth,'profile-retry@example.test',password);const ct=await c.auth.currentUser.getIdToken();const decoded=await adminAuth.verifyIdToken(ct,true);
   let inject=true;const flakyDb={app:db.app,ref(path){const reference=db.ref(path);if(path!==NAMESPACE)return reference;return new Proxy(reference,{get(target,key){if(key==='transaction')return async(...args)=>{if(inject){inject=false;throw Error('Injected profile transaction interruption');}return target.transaction(...args);};const value=target[key];return typeof value==='function'?value.bind(target):value;}});}};
   const backend=createAccountBackend({db:flakyDb,auth:adminAuth});await assert.rejects(backend.complete({registrationGrant:g.body.registrationGrant},decoded));const firstId=(await db.ref(NAMESPACE+'/identityByUid/profile_retry_uid').get()).val().lovelySirenId;assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);assert.equal((await db.ref(NAMESPACE+'/profiles/profile_retry_uid').get()).val().lovelySirenId,firstId);await deleteApp(c.app);
  });
@@ -190,7 +210,7 @@ await test('real Firebase emulators: controlled registration, ownership, verific
  });
  await t.test('revoked and disabled credentials cannot read protected profiles',async()=>{
   await adminAuth.createUser({uid:'security004uid',email:'security004@example.test',password,emailVerified:true});await invite('security004@example.test',{existingUid:'security004uid'});
-  const c=client('security004-'+Date.now());await signInWithEmailAndPassword(c.auth,'security004@example.test',password);let ct=await c.auth.currentUser.getIdToken();const g=await api('registration/prepare',body('security004@example.test'));assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);const identity=(await api('profile/read',{},ct)).body.profile.lovelySirenId;
+  const g=await api('registration/prepare',body('security004@example.test'));const c=client('security004-'+Date.now());await signInWithEmailAndPassword(c.auth,'security004@example.test',password);let ct=await c.auth.currentUser.getIdToken();assert.equal((await api('registration/complete',{registrationGrant:g.body.registrationGrant},ct)).status,200);const identity=(await api('profile/read',{},ct)).body.profile.lovelySirenId;
   await new Promise(resolve=>setTimeout(resolve,1100));await adminAuth.revokeRefreshTokens('security004uid');assert.equal((await api('profile/read',{},ct)).status,401);
   await signOut(c.auth);await signInWithEmailAndPassword(c.auth,'security004@example.test',password);ct=await c.auth.currentUser.getIdToken();assert.equal((await api('profile/read',{},ct)).body.profile.lovelySirenId,identity);
   await adminAuth.updateUser('security004uid',{disabled:true});assert.equal((await api('profile/read',{},ct)).status,401);await adminAuth.updateUser('security004uid',{disabled:false});await signOut(c.auth);await deleteApp(c.app);

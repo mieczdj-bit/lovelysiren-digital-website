@@ -44,6 +44,7 @@ export function validateProfile(input){
 }
 export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,secret=()=>randomBytes(32).toString('base64url'),readValue=createFreshReader(db)}){
  const ref=path=>db.ref(`${NAMESPACE}/${path}`);const read=path=>readValue(`${NAMESPACE}/${path}`);
+ function setEnrollmentAuthorization(root,uid,state,expiresAt){if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid||''))fail(503,'not-ready');root.authAccess??={};root.authAccess[uid]={uid,state,...(Number.isFinite(expiresAt)?{expiresAt}:{}),updatedAt:clock()};}
  async function config(){const c=await read('controls/config');if(!c?.serviceEnabled||c.mode!=='controlled-test')fail(503,'not-ready');return c;}
  async function throttle(key,limit,period){let allowed=false;const now=clock();const outcome=await ref('throttles/'+hash(key)).transaction(current=>{const value=current&&current.expiresAt>now?current:{count:0,expiresAt:now+period};allowed=value.count<limit;if(!allowed)return;return{count:value.count+1,expiresAt:value.expiresAt};},undefined,false);if(!allowed||!outcome.committed)fail(429,'rate-limited');}
  function checkCode(code,expected){if(typeof code!=='string'||code.length<20||code.length>200||typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))return false;return timingSafeEqual(Buffer.from(hash(code),'hex'),Buffer.from(expected,'hex'));}
@@ -89,9 +90,12 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
    const emailKey=hash(normalizeEmail(input.email));await throttle('registration-email:'+emailKey,10,3600000);
    const invite=await assertInvitation(emailKey);if(invite.existingUid&&!/^[A-Za-z0-9_-]{1,128}$/.test(invite.existingUid))fail(503,'not-ready');if(!checkCode(input.invitationCode,invite.codeHash))fail(403,'not-authorized');
    const profile=validatePreparation(input,c.policy,clock());
+   let existingPasswordAccount=null;
+   if(invite.existingUid){try{existingPasswordAccount=await auth.getUser(invite.existingUid);}catch(error){if(error?.code==='auth/user-not-found')fail(403,'not-authorized');fail(503,'temporarily-unavailable');}if(existingPasswordAccount.disabled||existingPasswordAccount.emailVerified!==true||normalizeEmail(existingPasswordAccount.email)!==profile.email||!existingPasswordAccount.providerData?.some(p=>p.providerId==='password'))fail(403,'not-authorized');}
    const token=secret(),proposedUid=invite.existingUid||'webtest_'+uuid();
-   const root=await companyTransaction(db,root=>{if(JSON.stringify(root.controls?.config)!==JSON.stringify(c))fail(409,'policy-changed');const invitation=root.testInvitations?.[emailKey];if(!invitation?.enabled||invitation.expiresAt<=clock()||!checkCode(input.invitationCode,invitation.codeHash))fail(403,'not-authorized');const reservation=root.registrationReservations?.[emailKey]||{authUid:proposedUid,createdAt:clock(),existingAccount:Boolean(invite.existingUid)};if(reservation.completed)fail(403,'not-authorized');if(root.googleEnrollmentReservations?.[reservation.authUid]?.expiresAt>clock())fail(409,'registration-in-progress');if(root.profiles?.[reservation.authUid])assertOpen(root.profiles[reservation.authUid]);root.registrationReservations??={};root.registrationReservations[emailKey]=reservation;root.registrationGrants??={};root.registrationGrants[hash(token)]={state:'prepared',emailKey,authUid:reservation.authUid,existingAccount:reservation.existingAccount,profile,createdAt:clock(),expiresAt:clock()+15*60000};return root;});
+   const root=await companyTransaction(db,root=>{if(JSON.stringify(root.controls?.config)!==JSON.stringify(c))fail(409,'policy-changed');const invitation=root.testInvitations?.[emailKey];if(!invitation?.enabled||invitation.expiresAt<=clock()||!checkCode(input.invitationCode,invitation.codeHash))fail(403,'not-authorized');const reservation=root.registrationReservations?.[emailKey]||{authUid:proposedUid,createdAt:clock(),existingAccount:Boolean(invite.existingUid)};if(reservation.completed)fail(403,'not-authorized');if(root.googleEnrollmentReservations?.[reservation.authUid]?.expiresAt>clock())fail(409,'registration-in-progress');if(root.profiles?.[reservation.authUid])assertOpen(root.profiles[reservation.authUid]);root.registrationReservations??={};root.registrationReservations[emailKey]=reservation;root.registrationGrants??={};const expiresAt=clock()+15*60000;root.registrationGrants[hash(token)]={state:'prepared',emailKey,authUid:reservation.authUid,authProvider:'password',existingAccount:reservation.existingAccount,profile,createdAt:clock(),expiresAt};setEnrollmentAuthorization(root,reservation.authUid,'provisioned',expiresAt);return root;});
    const reservation=root.registrationReservations[emailKey];
+   const registrationGrant=root.registrationGrants?.[hash(token)];
    return{registrationGrant:token,flow:reservation.existingAccount?'sign-in-existing':'controlled-provisioning'};
   },
   async prepareGoogleEnrollment(input,context){
@@ -127,7 +131,7 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
    if(account.disabled||account.emailVerified!==true||normalizeEmail(account.email)!==record.profile.email||!account.providerData?.some(p=>p.providerId==='google.com'))fail(403,'not-authorized');
    if(record.profile.policyAcceptance.termsVersion!==c.policy.termsVersion||record.profile.policyAcceptance.privacyVersion!==c.policy.privacyVersion||record.profile.policyAcceptance.termsSha256!==documents.terms.sha256||record.profile.policyAcceptance.privacySha256!==documents.privacy.sha256)fail(403,'policy-pending');
    const prior=await read('profiles/'+record.uid);
-   if(prior){if(prior.registrationGrantHash===key&&prior.state==='active'&&prior.firebaseUid===record.uid)return{completed:true,lovelySirenId:prior.lovelySirenId};fail(409,'already-enrolled');}
+    if(prior){if(prior.registrationGrantHash===key&&prior.state==='active'&&prior.firebaseUid===record.uid){return{completed:true,lovelySirenId:prior.lovelySirenId};}fail(409,'already-enrolled');}
    if(await read('deletionByUid/'+record.uid))fail(403,'account-unavailable');
    const mapping=await read('identityByUid/'+record.uid);if(mapping)fail(503,'identity-conflict');
    const completionLease=secret();
@@ -143,7 +147,7 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
     root.googleEnrollmentGrants[key]={...current,state:'completing',completionLease,leaseUntil,expiresAt};
     root.googleEnrollmentReservations[record.uid]={...reservation,expiresAt};currentInvite.enabled=false;currentInvite.consumedByGrant=key;currentInvite.consumedAt??=clock();return root;
    });
-   if(claimed.profiles?.[record.uid])return{completed:true,lovelySirenId:claimed.profiles[record.uid].lovelySirenId};
+   if(claimed.profiles?.[record.uid]){return{completed:true,lovelySirenId:claimed.profiles[record.uid].lovelySirenId};}
    const acceptanceKey=hash(record.profile.policyAcceptance.termsVersion+'|'+record.profile.policyAcceptance.privacyVersion);
    for(let attempt=0;attempt<5;attempt++){
     const lovelySirenId='lsid_'+uuid(),createdAt=clock();
@@ -158,11 +162,11 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
      const identityRecord={lovelySirenId,createdAt};
      root.identityClaims??={};root.identityClaims[record.uid]=identityRecord;root.identityByUid??={};root.identityByUid[record.uid]=identityRecord;root.uidByIdentity??={};root.uidByIdentity[lovelySirenId]=record.uid;
      const profile={registrationGrantHash:key,firebaseUid:record.uid,lovelySirenId,displayName:record.profile.displayName,...(record.profile.phone?{phone:record.profile.phone}:{}),ageCategory:'adult',policyAcceptance:record.profile.policyAcceptance,state:'active',lifecycleRevision:0,createdAt,updatedAt:createdAt,verifiedAt:createdAt};
-     root.profiles??={};root.profiles[record.uid]=profile;root.policyHistory??={};root.policyHistory[record.uid]??={};root.policyHistory[record.uid][acceptanceKey]??=record.profile.policyAcceptance;
+     root.profiles??={};root.profiles[record.uid]=profile;setEnrollmentAuthorization(root,record.uid,'active');root.policyHistory??={};root.policyHistory[record.uid]??={};root.policyHistory[record.uid][acceptanceKey]??=record.profile.policyAcceptance;
      const {completionLease:discardLease,leaseUntil:discardExpiry,...completedGrant}=currentGrant;root.googleEnrollmentGrants[key]={...completedGrant,state:'completed',completedAt:currentGrant.completedAt||createdAt};root.googleEnrollmentReservations[record.uid]={...reservation,state:'completed'};
      if(root.registrationReservations?.[record.emailKey])root.registrationReservations[record.emailKey].completed=true;return root;
     });
-    const completed=result.profiles?.[record.uid];if(completed?.registrationGrantHash===key&&completed.firebaseUid===record.uid)return{completed:true,lovelySirenId:completed.lovelySirenId};
+    const completed=result.profiles?.[record.uid];if(completed?.registrationGrantHash===key&&completed.firebaseUid===record.uid){return{completed:true,lovelySirenId:completed.lovelySirenId};}
     if(result.uidByIdentity?.[lovelySirenId]&&result.uidByIdentity[lovelySirenId]!==record.uid)continue;
    }
    fail(503,'retry-later');
@@ -176,10 +180,11 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
    const lease=secret();const now=clock();
    await companyTransaction(db,root=>{if(JSON.stringify(root.controls?.config)!==JSON.stringify(c))fail(409,'policy-changed');const current=root.registrationGrants?.[key];if(!current||current.expiresAt<=now||current.state==='completed'||current.state==='provisioning'&&current.leaseUntil>now)fail(409,'retry-later');if(root.profiles?.[record.authUid])assertOpen(root.profiles[record.authUid]);root.registrationGrants[key]={...current,state:'provisioning',lease,leaseUntil:now+60000};return root;});
    try{
-    let account;
+      let account;
     try{account=await auth.createUser({uid:record.authUid,email:record.profile.email,password:input.password,displayName:record.profile.displayName,emailVerified:false});}
     catch(error){if(error.code!=='auth/uid-already-exists')throw error;account=await auth.getUser(record.authUid);}
-    if(normalizeEmail(account.email)!==record.profile.email||account.disabled)fail(403,'not-authorized');
+    if(normalizeEmail(account.email)!==record.profile.email||account.disabled||!account.providerData?.some(p=>p.providerId==='password'))fail(403,'not-authorized');
+      if(account.uid!==record.authUid||normalizeEmail(account.email)!==record.profile.email)fail(403,'not-authorized');
     await ref('registrationGrants/'+key).transaction(current=>!current?null:current?.lease===lease?{...current,state:'provisioned',lease:null,leaseUntil:null}:undefined,undefined,false);
     return{provisioned:true};
    }catch(error){if(process.env.FUNCTIONS_EMULATOR==='true')console.warn('controlled-provision-failure-code',error.code||error.name);await ref('registrationGrants/'+key).transaction(current=>!current?null:current?.lease===lease?{...current,state:'prepared',lease:null,leaseUntil:null}:undefined,undefined,false);if(error instanceof AccountError)throw error;fail(409,'registration-not-completed');}
@@ -196,11 +201,11 @@ export function createAccountBackend({db,auth,clock=Date.now,uuid=randomUUID,sec
    const canonical=await identity(token.uid);
    const now=clock();const proposed={registrationGrantHash:key,firebaseUid:token.uid,lovelySirenId:canonical.lovelySirenId,displayName:record.profile.displayName,...(record.profile.phone?{phone:record.profile.phone}:{}),ageCategory:'adult',policyAcceptance:record.profile.policyAcceptance,state:token.email_verified?'active':'pendingVerification',lifecycleRevision:0,createdAt:now,updatedAt:now};
    const acceptanceKey=hash(record.profile.policyAcceptance.termsVersion+'|'+record.profile.policyAcceptance.privacyVersion);
-   await companyTransaction(db,root=>{if(!root.controls?.config?.registrationEnabled||!root.controls.config.serviceEnabled)fail(403,'not-authorized');if(JSON.stringify(root.controls.config)!==JSON.stringify(c))fail(409,'policy-changed');const current=root.profiles?.[token.uid];if(current)assertOpen(current,prior||undefined);if(current&&(current.firebaseUid!==token.uid||current.lovelySirenId!==canonical.lovelySirenId))fail(503,'identity-conflict');const g=root.registrationGrants?.[key];if(!g||g.authUid!==token.uid||g.expiresAt<=clock())fail(403,'not-authorized');root.profiles??={};root.profiles[token.uid]=current||proposed;root.policyHistory??={};root.policyHistory[token.uid]??={};root.policyHistory[token.uid][acceptanceKey]??=record.profile.policyAcceptance;root.registrationGrants[key]={...g,state:'completed',completedAt:g.completedAt||now};if(root.registrationReservations?.[record.emailKey])root.registrationReservations[record.emailKey].completed=true;if(root.testInvitations?.[record.emailKey])root.testInvitations[record.emailKey].enabled=false;return root;});
+   await companyTransaction(db,root=>{if(!root.controls?.config?.registrationEnabled||!root.controls.config.serviceEnabled)fail(403,'not-authorized');if(JSON.stringify(root.controls.config)!==JSON.stringify(c))fail(409,'policy-changed');const current=root.profiles?.[token.uid];if(current)assertOpen(current,prior||undefined);if(current&&(current.firebaseUid!==token.uid||current.lovelySirenId!==canonical.lovelySirenId))fail(503,'identity-conflict');const g=root.registrationGrants?.[key];if(!g||g.authUid!==token.uid||g.expiresAt<=clock())fail(403,'not-authorized');root.profiles??={};root.profiles[token.uid]=current||proposed;setEnrollmentAuthorization(root,token.uid,token.email_verified?'active':'pendingVerification');root.policyHistory??={};root.policyHistory[token.uid]??={};root.policyHistory[token.uid][acceptanceKey]??=record.profile.policyAcceptance;root.registrationGrants[key]={...g,state:'completed',completedAt:g.completedAt||now};if(root.registrationReservations?.[record.emailKey])root.registrationReservations[record.emailKey].completed=true;if(root.testInvitations?.[record.emailKey])root.testInvitations[record.emailKey].enabled=false;return root;});
    return{completed:true,verificationRequired:token.email_verified!==true};
   },
   async readProfile(input,token){
-   if(Object.keys(input).length)fail(400,'invalid-input');await ownedProfile(token);const current=await guardedProfileUpdate(db,token.uid,undefined,current=>current.state==='active'?current:{...changedState(current,'active',clock()),verifiedAt:clock()});return{profile:view(current)};
+   if(Object.keys(input).length)fail(400,'invalid-input');await ownedProfile(token);const root=await companyTransaction(db,root=>{const current=root.profiles?.[token.uid];assertOpen(current);const active=current.state==='active'?current:{...changedState(current,'active',clock()),verifiedAt:clock()};root.profiles[token.uid]=active;setEnrollmentAuthorization(root,token.uid,'active');return root;});return{profile:view(root.profiles[token.uid])};
   },
   async updateProfile(input,token){
    const p=await ownedProfile(token);recent(token,clock());

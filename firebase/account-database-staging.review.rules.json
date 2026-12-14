@@ -1,8 +1,14 @@
 {
   "rules": {
-    ".read": "auth != null && auth.uid === 'lovelysiren-account-service'",
-    ".write": "auth != null && auth.uid === 'lovelysiren-account-service'",
     "lovelySirenAccountsV1": {
+      ".read": "auth != null && auth.uid === 'lovelysiren-account-service'",
+      ".write": "auth != null && auth.uid === 'lovelysiren-account-service'",
+      "authAccess": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === 'lovelysiren-auth-guard'",
+          ".write": "auth != null && auth.uid === 'lovelysiren-account-service'"
+        }
+      },
       "registrationGrants": { ".indexOn": ["expiresAt"] },
       "googleEnrollmentGrants": { ".indexOn": ["expiresAt"] },
       "googleEnrollmentReservations": { ".indexOn": ["expiresAt"] },

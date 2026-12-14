@@ -3,22 +3,22 @@
   "publicationAuthorized": false,
   "activationAuthorized": false,
   "publishedTerms": {
-    "kind": "website-terms", "status": "published", "version": "website-terms-v1.0", "effectiveDate": "2026-10-28",
-    "sha256": "963bac3c70804f34e9aa184149b46c714d720e37ba6181529744d7d465ef44de", "url": "https://lovelysirendigital.com/terms.html"
+    "kind": "website-terms", "status": "published", "version": "website-terms-v1.1", "effectiveDate": "2026-12-10",
+    "sha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790", "url": "https://lovelysirendigital.com/terms.html"
   },
   "privacyAfterApprovedPublication": {
-    "kind": "website-privacy", "status": null, "version": "website-privacy-v1.0", "effectiveDate": null,
-    "sha256": null, "url": "https://lovelysirendigital.com/privacy.html"
+    "kind": "website-privacy", "status": "published", "version": "website-privacy-v1.2", "effectiveDate": "2026-12-10",
+    "sha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40", "url": "https://lovelysirendigital.com/privacy.html"
   },
   "currentControls": {
     "serviceEnabled": false, "registrationEnabled": false, "identityResolutionEnabled": false, "googleLinkingEnabled": false,
-    "policy": { "approved": false, "privacyVersion": null, "documents": { "privacy": null } }
+    "policy": { "approved": false, "termsVersion": "website-terms-v1.1", "privacyVersion": "website-privacy-v1.2", "documents": { "privacy": { "status": "published", "version": "website-privacy-v1.2", "effectiveDate": "2026-12-10", "sha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40" } } }
   },
   "currentEnvironments": { "ACCOUNT_TEST_API_ENABLED": "false", "IDENTITY_RESOLVER_ENABLED": "false", "IDENTITY_SERVICE_CALLERS": "[]" },
   "afterPublicationPointers": [
-    "legal/policy-versions.json: websitePrivacy source/status/effectiveDate/publicationApproved/contentSha256 and publishedVersions archive entry",
-    "trusted controls: policy.documents.privacy actual published metadata, policy.privacyVersion website-privacy-v1.0",
-    "staging client: policies.privacyVersion website-privacy-v1.0 and canonical privacyUrl"
+    "legal/policy-versions.json: current Website Privacy v1.2 publication record and prior-version archive",
+    "trusted controls: account policy requires separate activation approval despite published Website Terms v1.1 and Privacy v1.2",
+    "staging client: current document versions and hashes must match the published Terms v1.1 and Privacy v1.2"
   ],
   "separateApprovalRequiredFor": ["policy.approved", "client.policies.approved", "client.enabled", "client.registrationEnabled", "serviceEnabled", "registrationEnabled", "ACCOUNT_TEST_API_ENABLED", "real test invitation"],
   "remainDisabledDuringFirstRegistrationTest": ["identityResolutionEnabled", "IDENTITY_RESOLVER_ENABLED", "googleLinkingEnabled", "client.googleEnabled", "public registration"],

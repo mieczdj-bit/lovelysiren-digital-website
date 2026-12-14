@@ -1,9 +1,119 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,existsSync,readdirSync} from 'node:fs';import {createHash} from 'node:crypto';import {createRequire} from 'node:module';import {execFileSync} from 'node:child_process';import path from 'node:path';import {fileURLToPath} from 'node:url';import {publishedPolicies} from '../functions/src/accounts.js';
-const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),read=p=>readFileSync(path.join(root,p),'utf8').replace(/\r\n/g,'\n'),json=p=>JSON.parse(read(p));
-const {safePublicPath,build}=require('../scripts/prepare-staging-007.cjs');
-test('approval copy is complete, customer-facing and distinct from status; registry remains unapproved',()=>{const meta=json('legal/policy-versions.json'),record=meta.websitePrivacy,source=read(record.source),html=read('drafts/website-privacy-review.html');assert.equal(record.documentId,'website-privacy-v1.0');assert.equal(record.status,'review');assert.equal(record.publicationApproved,false);assert.equal(record.effectiveDate,null);assert.equal(createHash('sha256').update(source).digest('hex'),record.contentSha256);assert.equal([...source.matchAll(/^## /gm)].length,12);for(const phrase of ['Virginia sole proprietorship','5600 Whitmell School Rd','Dry Fork, VA 24549','lovelysirenstudios@gmail.com','age 18','telephone','email/password','Google','permanent LovelySiren ID','GitHub Pages','Firebase Hosting','children','guest features','not currently available'])assert.ok(source.includes(phrase),phrase);assert.ok(!/emulator|Pass 00|RT-0|Executive Producer|approval draft|implementation pass/i.test(source));assert.ok(html.includes('noindex,nofollow'));assert.ok(html.indexOf('NOT PUBLISHED OR EFFECTIVE')<html.indexOf('<article'));assert.ok(!html.slice(html.indexOf('<article')).includes('Executive Producer'));for(const match of source.matchAll(/^## (.+)$/gm))assert.ok(html.includes(match[1].replace(/&/g,'&amp;')));});
-test('public policy, Terms, RTA drafts and inactive controls stay preserved across authorized account development changes',()=>{for(const file of ['privacy.html','CNAME','drafts/website-privacy-approval.md','drafts/road-trip-arcade-privacy-approval.md','drafts/road-trip-arcade-privacy-review.html','functions/src/identity-service-auth.js'])assert.equal(read(file),execFileSync('git',['show',`221170f:${file}`],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n'),file);assert.equal(read('terms.html'),execFileSync('git',['show',`a407de16:terms.html`],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n'),'approved Website Terms from the synchronized main branch');assert.equal(read('staging/accounts-controls.review.json'),execFileSync('git',['show','7ab6d4b138b36df9c3377223edeeefeab33283e0:staging/accounts-controls.review.json'],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n'));assert.equal(read('account/config.js').replace('  contactPreferencesEnabled: false,\n',''),execFileSync('git',['show','221170f:account/config.js'],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n'));assert.ok(read('account/config.js').includes('  contactPreferencesEnabled: false,'));assert.equal(existsSync(path.join(root,'games/road-trip-arcade-privacy.html')),false);});
-test('policy transition preserves published Terms and leaves unknown published Privacy facts null',()=>{const plan=json('staging/account-007-policy-transition.review.json'),meta=json('legal/policy-versions.json'),controls=json('staging/accounts-controls.review.json');assert.equal(plan.publishedTerms.sha256,meta.websiteTerms.contentSha256);assert.equal(plan.publishedTerms.effectiveDate,meta.websiteTerms.effectiveDate);assert.equal(plan.privacyAfterApprovedPublication.version,'website-privacy-v1.0');for(const field of ['status','sha256','effectiveDate'])assert.equal(plan.privacyAfterApprovedPublication[field],null);for(const key of ['publicationAuthorized','activationAuthorized'])assert.equal(plan[key],false);for(const key of ['serviceEnabled','registrationEnabled','identityResolutionEnabled','googleLinkingEnabled'])assert.equal(plan.currentControls[key],false);assert.throws(()=>publishedPolicies(controls.policy,Date.now(),{emulator:false}),{code:'policy-pending'});assert.equal(meta.publishedVersions.length,1);assert.equal(plan.draftHashMustNotAuthorizeConsent,true);});
-test('allowlist excludes private material and produced bundle has no extra files; account package exports only registration',()=>{for(const bad of ['../secret','.git/config','work/backup.json','audit/report.md','drafts/privacy.html','functions/src/index.js','node_modules/x.js','tests/fixture.js','scripts/x.js','legal/policy-versions.json','account/.env','x\\..\\secret'])assert.equal(safePublicPath(bad),false,bad);const dest=build(),manifest=JSON.parse(readFileSync(path.join(dest,'manifest.json'))),spec=json('staging/account-007-static-allowlist.json');assert.deepEqual(manifest.publicFiles.map(f=>f.file),[...spec.files,...spec.aliases.map(a=>a.file)]);const actual=[];function walk(folder,prefix=''){for(const ent of readdirSync(folder,{withFileTypes:true})){const relative=prefix+ent.name;if(ent.isDirectory())walk(path.join(folder,ent.name),relative+'/');else actual.push(relative);}}walk(path.join(dest,'public'));assert.deepEqual(actual.sort(),[...spec.files,...spec.aliases.map(a=>a.file)].sort());for(const entry of manifest.publicFiles)assert.equal(createHash('sha256').update(readFileSync(path.join(dest,'public',entry.file))).digest('hex'),entry.sha256);const code=readFileSync(path.join(dest,'functions-account/src/index.js'),'utf8');assert.equal([...code.matchAll(/export const (\w+)/g)].map(m=>m[1]).join(','),'lovelysirenAccountsApi');assert.ok(!code.includes('identity'));assert.ok(code.includes("serviceAccount:'lovelysiren-accounts-test@road-trip-arcade.iam.gserviceaccount.com'"));assert.ok(!existsSync(path.join(dest,'functions-account/src/identity.js')));assert.ok(existsSync(path.join(dest,'functions-account/src/lifecycle.js')));assert.ok(!existsSync(path.join(dest,'functions-account/src/deletion.js')));execFileSync(process.execPath,['--check',path.join(dest,'functions-account/src/index.js')]);});
-test('all internal static HTML and manifest links resolve within explicit bundle; preview local references exist',()=>{const spec=json('staging/account-007-static-allowlist.json'),files=spec.files,set=new Set([...files,...spec.aliases.map(a=>a.file)]);for(const file of files.filter(f=>f.endsWith('.html'))){for(const match of read(file).matchAll(/(?:href|src)="([^"]+)"/g)){const href=match[1];if(/^(https?:|mailto:|tel:|data:|#)/.test(href))continue;const url=new URL(href,'https://preview.example/'+file);let target=decodeURIComponent(url.pathname.slice(1));if(!target||target.endsWith('/'))target+='index.html';assert.ok(set.has(target),`${file}: ${href} -> ${target}`);}}for(const icon of json('site.webmanifest').icons)assert.ok(set.has(icon.src));for(const link of ['drafts/website-account-privacy-v1.0.md','privacy.html','styles.css','legal.css'])assert.ok(existsSync(path.join(root,link)));for(const doc of ['audit/account-007/privacy-review-and-transition.md','audit/account-007/controlled-staging-plan.md','audit/account-007/operator-procedure.md'])assert.ok(read(doc).length>1000);});
-test('package loads offline on available Node24; this is explicitly NOT Node22 verification',()=>{const code="const m=await import('./functions/src/index.js');if(Object.keys(m).sort().join(',')!=='lovelysirenAccountsApi,lovelysirenIdentityApi')throw Error('Unexpected exports');console.log('Offline function discovery passed on '+process.version);";const result=execFileSync(process.execPath,['--input-type=module','-e',code],{cwd:root,encoding:'utf8',env:{...process.env,GCLOUD_PROJECT:'demo-road-trip-arcade',GOOGLE_CLOUD_PROJECT:'demo-road-trip-arcade',FUNCTIONS_EMULATOR:'true',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:19099',FIREBASE_DATABASE_EMULATOR_HOST:'127.0.0.1:19000',ACCOUNT_TEST_API_ENABLED:'false',IDENTITY_RESOLVER_ENABLED:'false',IDENTITY_SERVICE_CALLERS:'[]'}});assert.ok(result.includes('Offline function discovery passed'));});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(import.meta.url);
+const read = file => readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+const json = file => JSON.parse(read(file));
+const sha = value => createHash('sha256').update(value).digest('hex');
+const { safePublicPath, build } = require('../scripts/prepare-staging-007.cjs');
+const baseline = 'db166ee9c2e6f4023490a56ee51e9b04a0a8d9ef';
+
+test('current Website Privacy v1.2 source, live HTML and publication registry match', () => {
+  const meta = json('legal/policy-versions.json');
+  const record = meta.websitePrivacy;
+  const source = read(record.source);
+  const html = read('privacy.html');
+  assert.equal(record.documentId, 'website-privacy-v1.2');
+  assert.equal(record.version, '1.2');
+  assert.equal(record.status, 'published');
+  assert.equal(record.publicationApproved, true);
+  assert.equal(record.effectiveDate, '2026-12-10');
+  assert.equal(sha(source), record.contentSha256);
+  assert.equal(html.includes('privacy-v1.2'), true);
+  assert.equal(html.includes('December 10, 2026'), true);
+  for (const phrase of ['Virginia sole proprietorship', 'privacy@lovelysirendigital.com', 'support@lovelysirendigital.com', '18 or older', 'email/password', 'Google', 'permanent LovelySiren ID', 'GitHub Pages', 'Firebase Realtime Database', 'children', 'guest identity']) assert.ok(source.toLowerCase().includes(phrase.toLowerCase()), phrase);
+  assert.ok(!source.includes('lovelysirenstudios@gmail.com'), 'active website policy uses the configured company contacts');
+  assert.ok(!/approval draft|NOT PUBLISHED OR EFFECTIVE|Executive Producer/i.test(html));
+  for (const heading of source.matchAll(/^## (.+)$/gm)) assert.ok(html.includes(heading[1].replace(/&/g, '&amp;')), heading[1]);
+});
+
+test('published pages and RTA integration files are preserved from the Pass 018 production baseline', () => {
+  for (const file of ['privacy.html', 'terms.html', 'games/road-trip-arcade-privacy.html', 'delete-account.html', 'CNAME', 'company.html', 'support.html', 'index.html', 'functions/src/identity-service-auth.js', 'functions/src/identity.js', 'functions/src/lifecycle.js']) {
+    assert.equal(read(file), execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'), file);
+  }
+  assert.equal(existsSync(path.join(root, 'games/road-trip-arcade-privacy.html')), true);
+  const controls = json('staging/accounts-controls.review.json');
+  for (const key of ['serviceEnabled', 'registrationEnabled', 'googleEnrollmentEnabled', 'googleLinkingEnabled']) assert.equal(controls[key], false, key);
+  assert.equal(controls.policy.termsVersion, json('legal/policy-versions.json').websiteTerms.documentId);
+  assert.equal(controls.policy.privacyVersion, json('legal/policy-versions.json').websitePrivacy.documentId);
+  const account = read('account/config.js');
+  assert.ok(account.includes('registrationEnabled: false'));
+  assert.ok(account.includes('googleEnabled: false'));
+});
+
+test('older Pass 007 policy transition draft points to current publications but keeps activation unauthorized', () => {
+  const plan = json('staging/account-007-policy-transition.review.json');
+  const meta = json('legal/policy-versions.json');
+  const controls = json('staging/accounts-controls.review.json');
+  assert.equal(plan.publicationAuthorized, false);
+  assert.equal(plan.activationAuthorized, false);
+  assert.equal(plan.publishedTerms.version, meta.websiteTerms.documentId);
+  assert.equal(plan.publishedTerms.effectiveDate, meta.websiteTerms.effectiveDate);
+  assert.equal(plan.publishedTerms.sha256, meta.websiteTerms.contentSha256);
+  assert.equal(plan.privacyAfterApprovedPublication.version, meta.websitePrivacy.documentId);
+  assert.equal(plan.privacyAfterApprovedPublication.status, 'published');
+  assert.equal(plan.privacyAfterApprovedPublication.effectiveDate, meta.websitePrivacy.effectiveDate);
+  assert.equal(plan.privacyAfterApprovedPublication.sha256, meta.websitePrivacy.contentSha256);
+  assert.equal(plan.currentControls.serviceEnabled, false);
+  assert.equal(plan.currentControls.registrationEnabled, false);
+  assert.equal(controls.policy.approved, false);
+  assert.equal(plan.draftHashMustNotAuthorizeConsent, true);
+});
+
+test('static staging bundle excludes private files and packages only the account API with its isolated runtime identity', () => {
+  for (const bad of ['../secret', '.git/config', 'work/backup.json', 'audit/report.md', 'drafts/privacy.html', 'functions/src/index.js', 'node_modules/x.js', 'tests/fixture.js', 'scripts/x.js', 'legal/policy-versions.json', 'account/.env', 'x\\..\\secret']) assert.equal(safePublicPath(bad), false, bad);
+  const dest = build();
+  const manifest = JSON.parse(readFileSync(path.join(dest, 'manifest.json')));
+  const spec = json('staging/account-007-static-allowlist.json');
+  assert.deepEqual(manifest.publicFiles.map(file => file.file), [...spec.files, ...spec.aliases.map(alias => alias.file)]);
+  const actual = [];
+  function walk(folder, prefix = '') { for (const entry of readdirSync(folder, { withFileTypes: true })) { const relative = prefix + entry.name; if (entry.isDirectory()) walk(path.join(folder, entry.name), relative + '/'); else actual.push(relative); } }
+  walk(path.join(dest, 'public'));
+  assert.deepEqual(actual.sort(), [...spec.files, ...spec.aliases.map(alias => alias.file)].sort());
+  for (const entry of manifest.publicFiles) assert.equal(sha(readFileSync(path.join(dest, 'public', entry.file))), entry.sha256);
+  const code = readFileSync(path.join(dest, 'functions-account/src/index.js'), 'utf8');
+  assert.deepEqual([...code.matchAll(/export const (\w+)/g)].map(match => match[1]), ['lovelysirenAccountsApi']);
+  assert.ok(!code.includes('lovelysirenBeforeUserCreated'));
+  assert.ok(code.includes("serviceAccount:'lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com'"));
+  for (const file of ['auth-blocking-policy.js', 'lifecycle.js']) assert.ok(existsSync(path.join(dest, 'functions-account/src', file)));
+});
+
+test('static review bundle contains complete current-page navigation and its account controls remain off', () => {
+  const dest = build();
+  const spec = json('staging/account-007-static-allowlist.json');
+  const files = spec.files, set = new Set([...files, ...spec.aliases.map(alias => alias.file)]);
+  for (const file of files.filter(name => name.endsWith('.html'))) {
+    const html = read(file);
+    const page = new URL('https://preview.example/' + file);
+    const baseHref = html.match(/<base href="([^"]+)"/);
+    const resolutionBase = baseHref ? new URL(baseHref[1], page) : page;
+    for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      const href = match[1];
+      if (/^(https?:|mailto:|tel:|data:|#)/.test(href)) continue;
+      const url = new URL(href, resolutionBase);
+      let target = decodeURIComponent(url.pathname.slice(1));
+      if (!target || target.endsWith('/')) target += 'index.html';
+      assert.ok(set.has(target), `${file}: ${href} -> ${target}`);
+    }
+  }
+  for (const link of ['studio.html', 'company.html', 'games/road-trip-arcade-privacy.html', 'privacy.html', 'terms.html', 'styles.css', 'legal.css']) assert.ok(set.has(link), link);
+  const controls = json('staging/accounts-controls.review.json');
+  for (const key of ['serviceEnabled', 'registrationEnabled', 'googleEnrollmentEnabled', 'googleLinkingEnabled']) assert.equal(controls[key], false, key);
+  const account = readFileSync(path.join(dest, 'public/account/config.js'), 'utf8');
+  assert.ok(account.includes('registrationEnabled: false'));
+  assert.ok(account.includes('googleEnabled: false'));
+});
+
+test('runtime contract targets Node 22 and module discovery includes the prepared auth guard exports', () => {
+  assert.equal(json('functions/package.json').engines.node, '22');
+  const code = "const m=await import('./functions/src/index.js');const expected='lovelysirenAccountsApi,lovelysirenBeforeUserCreated,lovelysirenBeforeUserSignedIn,lovelysirenIdentityApi';if(Object.keys(m).sort().join(',')!==expected)throw Error('Unexpected exports: '+Object.keys(m).sort().join(','));console.log('Account functions and blocking guards load on '+process.version);";
+  const result = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: root, encoding: 'utf8', env: { ...process.env, GCLOUD_PROJECT: 'demo-road-trip-arcade', GOOGLE_CLOUD_PROJECT: 'demo-road-trip-arcade', FUNCTIONS_EMULATOR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:19099', FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:19000', ACCOUNT_TEST_API_ENABLED: 'false', IDENTITY_RESOLVER_ENABLED: 'false', IDENTITY_SERVICE_CALLERS: '[]' } });
+  assert.ok(result.includes('Account functions and blocking guards load on v22'));
+});

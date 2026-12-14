@@ -1,0 +1,68 @@
+{
+  "pass": "LSD-ACCOUNT-019",
+  "status": "REVIEW ONLY — NO BILLING, CLOUD WRITES, RESOURCE CREATION, AUTH CHANGE OR ACTIVATION",
+  "baseBranch": "lsd-account-activation-readiness-018",
+  "baseCommit": "db166ee9c2e6f4023490a56ee51e9b04a0a8d9ef",
+  "branch": "lsd-account-final-security-019",
+  "project": "road-trip-arcade",
+  "authentication": {
+    "currentProviderState": "unchanged from Pass 018: Google enabled; email/password and anonymous providers disabled",
+    "identityPlatformUpgrade": "not performed",
+    "blockingFunctions": ["lovelysirenBeforeUserCreated", "lovelysirenBeforeUserSignedIn"],
+    "beforeCreate": "allow Google; reject password/anonymous/other providers; invite backend provisioning uses Admin SDK and is separately invitation-gated",
+    "beforeSignIn": "Google sign-in remains allowed regardless of company marker/lifecycle to preserve RTA; LovelySiren APIs gate company access; password sign-in requires matching UID marker in provisioned (unexpired), pendingVerification or active state; all other states fail closed",
+    "passwordEnrollment": "adult/published-policy/invitation checks occur before provisioning; server alone allocates permanent lsid_ identity",
+    "providerLinking": "link itself is not intercepted by documented blocking trigger; unapproved linked password sign-in is denied unless company authorization marker exists; link side effect remains and must be tested/coordinated"
+  },
+  "database": {
+    "accountDatabase": "not created; proposed isolated account-only instance remains",
+    "rtaDefaultRules": "untouched",
+    "accountApiIdentity": "lovelysiren-account-service rules UID, namespace-only account rules",
+    "blockingGuard": "fixed lovelysiren-auth-guard databaseAuthVariableOverride; rules permit reads under /lovelySirenAccountsV1/authAccess; guard has no RTDB IAM role",
+    "credentials": "No service-account key files or secrets used",
+    "liveIsolationProof": "not performed; account database and runtime identities do not exist; local RTA-rules emulator denies fixed guard UID access to /users/{uid}, but a compromised runtime with a caller-chosen override remains a live IAM boundary to prove"
+  },
+  "runtime": {
+    "apiIdentity": "lovelysiren-accounts-staging@road-trip-arcade.iam.gserviceaccount.com",
+    "candidatePermissions": ["firebaseauth.users.create", "firebaseauth.users.get"],
+    "unresolved": "Auth create/get is project-wide across shared RTA and LovelySiren identities; no per-UID isolation established",
+    "guardIdentity": "lovelysiren-auth-guard@road-trip-arcade.iam.gserviceaccount.com",
+    "guardPermissions": "No Firebase Auth or Realtime Database IAM roles; code uses fixed non-user rules identity for minimal authAccess reads",
+    "minInstances": 0,
+    "maxInstances": 1,
+    "memoryMiB": 256,
+    "timeoutSeconds": 30,
+    "apiGate": "ACCOUNT_TEST_API_ENABLED=false"
+  },
+  "preview": {
+    "hostingSite": "existing road-trip-arcade site, not created",
+    "channel": "lovelysiren-account-test",
+    "expiresAfter": "7 days",
+    "noindex": true,
+    "authorizedDomain": "add exact generated preview hostname only after approved deploy; not changed"
+  },
+  "email": {
+    "verificationAndRecovery": "existing Firebase default templates; mail delivery not tested",
+    "requiredLiveReview": "sender, action links, delivery, password reset and recovery must be verified without publishing test credentials"
+  },
+  "costControls": {
+    "monthlyAlertUsd": 10,
+    "thresholdPercentages": [25, 50, 75, 100],
+    "scope": "project-wide and shared with RTA",
+    "alertOnly": true,
+    "hardSpendCap": false,
+    "budgetCreated": false,
+    "billingEnabled": false,
+    "minimumInstances": 0,
+    "maximumInstances": 1,
+    "multiplayer": "not activated"
+  },
+  "remainingLiveTests": [
+    "Identity Platform beforeCreate and beforeSignIn behavior for raw SDK/REST requests and Admin SDK invited provisioning",
+    "existing and new RTA Google sign-in/enrollment under project-wide triggers",
+    "unapproved Google-to-password link followed by denied password sign-in",
+    "separate-database and no-override plus adversarial caller-chosen-override RTA-default-database denial using each actual runtime service identity",
+    "mail verification/password reset delivery and exact preview authorized domain",
+    "shared-project custom Auth IAM adversarial boundary"
+  ]
+}

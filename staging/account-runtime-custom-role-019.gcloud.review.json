@@ -1,0 +1,9 @@
+{
+  "title": "LovelySiren Account controlled provisioning runtime",
+  "description": "Candidate Auth user create/get permissions for invitation-gated account provisioning. See account-runtime-custom-role-019.review.json for scope limitation.",
+  "stage": "GA",
+  "includedPermissions": [
+    "firebaseauth.users.create",
+    "firebaseauth.users.get"
+  ]
+}

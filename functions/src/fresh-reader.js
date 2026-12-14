@@ -9,7 +9,7 @@ export function createFreshReader(db){
    const project=db.app?.options?.projectId,configured=db.app?.options?.databaseURL;
    const host=process.env.FIREBASE_DATABASE_EMULATOR_HOST,local=Boolean(host);
    if(!['road-trip-arcade','demo-road-trip-arcade'].includes(project))throw Error();
-   if(local){if(host!=='127.0.0.1:19000'||process.env.FUNCTIONS_EMULATOR!=='true'||project!=='demo-road-trip-arcade'||configured!==`https://${project}-default-rtdb.firebaseio.com`||db.app?.options?.databaseAuthVariableOverride!==undefined)throw Error();}
+   if(local){const override=db.app?.options?.databaseAuthVariableOverride;if(host!=='127.0.0.1:19000'||process.env.FUNCTIONS_EMULATOR!=='true'||project!=='demo-road-trip-arcade'||configured!==`https://${project}-default-rtdb.firebaseio.com`||(override!==undefined&&override.uid!=='lovelysiren-account-service'))throw Error();}
    else{
     if(process.env.FUNCTIONS_EMULATOR==='true'||project!=='road-trip-arcade'||configured!==process.env.ACCOUNT_DATABASE_URL||!db.app?.options?.databaseAuthVariableOverride||db.app.options.databaseAuthVariableOverride.uid!=='lovelysiren-account-service')throw Error();
     const url=new URL(configured);if(url.protocol!=='https:'||url.origin===`https://${project}-default-rtdb.firebaseio.com`||!url.hostname.startsWith('road-trip-arcade-lovelysiren-accounts-')||!(/\.firebaseio\.com$|\.firebasedatabase\.app$/i).test(url.hostname))throw Error();

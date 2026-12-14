@@ -56,7 +56,7 @@ test('Pass 018 staging generator packages the current source with unbound isolat
  assert.deepEqual(candidate.targets,{hosting:'unbound account-staging',database:'unbound account-staging'});
  assert.equal(candidate.functions.node,'22');assert.equal(candidate.functions.accountApiGate,'false');
  assert.equal(candidate.functions.serviceAccountExists,false);assert.equal(candidate.database.rtaDefaultDatabaseTarget,false);
- assert.deepEqual(candidate.functions.exports,['lovelysirenIdentityApi','lovelysirenAccountsApi']);
+ assert.deepEqual(candidate.functions.exports,['lovelysirenAccountsApi','lovelysirenBeforeUserCreated','lovelysirenBeforeUserSignedIn','lovelysirenIdentityApi']);
  assert.equal(config.functions[0].source,'functions-account');assert.equal(config.database[0].target,'account-staging');assert.equal(config.hosting[0].target,'account-staging');
  assert.equal(crypto.createHash('sha256').update(read(path.join(artifact,'functions-account/src/index.js'))).digest('hex'),crypto.createHash('sha256').update(read('functions/src/index.js')).digest('hex'));
  assert.match(env,/ACCOUNT_TEST_API_ENABLED=false/);assert.match(env,/IDENTITY_RESOLVER_ENABLED=false/);assert.match(env,/^ACCOUNT_DATABASE_URL=$/m);
@@ -72,7 +72,10 @@ test('published RTA Privacy v1.1 remains byte-identical and the RTA default data
  assert.equal(registry.rtaPrivacy.documentId,'rta-privacy-v1.1');
  assert.equal(candidate.currentResources.accountControls,'not present in the RTA default database');
  assert.equal(candidate.accountDatabase.rtaDefaultDatabaseTarget,false);
- assert.equal(json('firebase/account-database-staging.review.rules.json').rules.lovelySirenAccountsV1['.read'],undefined);
+ const isolatedRules=json('firebase/account-database-staging.review.rules.json').rules;
+ assert.equal(isolatedRules['.read'],undefined);assert.equal(isolatedRules['.write'],undefined);
+ assert.equal(isolatedRules.lovelySirenAccountsV1['.read'],"auth != null && auth.uid === 'lovelysiren-account-service'");
+ assert.equal(isolatedRules.lovelySirenAccountsV1['.write'],"auth != null && auth.uid === 'lovelysiren-account-service'");
  const deployment=json('firebase.functions.json');
  assert.equal(deployment.database,undefined);
 });

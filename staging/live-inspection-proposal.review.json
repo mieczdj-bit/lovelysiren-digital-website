@@ -73,8 +73,13 @@
       "firebaseauth.users.create",
       "firebaseauth.users.get"
     ],
-    "databaseBoundary": "Use only ACCOUNT_DATABASE_URL for a dedicated account-only RTDB; initialize Admin SDK with databaseAuthVariableOverride uid lovelysiren-account-service; deploy the account-only rules there. Do not grant Firebase Realtime Database Admin/Editor or point the function at the RTA default database.",
-    "permissionValidation": "Custom Auth permissions and RTDB rules-bound access are only candidates. Prove the runtime can create/get the invited Auth user and can read/write the account database while denied against the deployed RTA rules in a separately approved staging test. Never auto-widen to Owner/Editor or database-admin roles.",
+    "databaseBoundary": "Use only ACCOUNT_DATABASE_URL for a dedicated account-only RTDB. The API uses rules identity lovelysiren-account-service inside /lovelySirenAccountsV1. The before-sign-in guard uses fixed non-user override lovelysiren-auth-guard and reads only the requested /lovelySirenAccountsV1/authAccess/$uid marker. Neither service account receives Realtime Database IAM roles. URL selection and SDK override are not independent boundaries; database security rules and absence of Admin/Editor IAM are mandatory. Since the actual RTA default rules permit auth.uid === $uid at /users/$uid, the exact attached service identities must be tested against arbitrary overrides on the default database before activation.",
+    "permissionValidation": "Candidate Auth permissions are firebaseauth.users.create/get only; do not grant users.update, Firebase Auth Admin, Editor or Owner. Firebase Auth permissions are project-wide, so this still permits the account API credential to create/read arbitrary shared-project Auth users. This is an unresolved shared-project IAM risk requiring an isolated staging adversarial test and producer/RTA acceptance before staging deployment; no narrower per-UID grant is currently established. Verify both override and no-override access against the default RTA RTDB and dedicated account RTDB before any runtime credential is granted.",
+    "blockingFunctions": {
+      "beforeCreate": "Deny all non-Google providers; Admin SDK invited account provisioning bypasses this hook and remains server-gated.",
+      "beforeSignIn": "Read authAccess/$uid using fixed non-user rules identity lovelysiren-auth-guard; preserve Google sign-in for RTA regardless of company marker/lifecycle, with LovelySiren APIs enforcing company state; allow password sign-in only for matching UID in provisioned (unexpired), pendingVerification or active states and deny all other states.",
+      "providerLinking": "Provider linking itself does not invoke the documented beforeSignIn trigger. A linked password provider without a company authorization marker must be denied on every password sign-in. Live test and RTA coordination remain required; this does not undo the provider link record."
+    },
     "apiEnvironmentGate": "ACCOUNT_TEST_API_ENABLED remains unset/false until explicitly approved activation",
     "noServiceAccountKey": true
   },

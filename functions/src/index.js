@@ -6,6 +6,8 @@ import {createAccountBackend,AccountError} from './accounts.js';
 import {LifecycleError} from './lifecycle.js';
 import {createIdentityResolver,createIdentityHandler} from './identity.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
+import './auth-blocking.js';
+export {lovelysirenBeforeUserCreated,lovelysirenBeforeUserSignedIn} from './auth-blocking.js';
 const projectId=process.env.GCLOUD_PROJECT||process.env.GOOGLE_CLOUD_PROJECT||'road-trip-arcade';
 const local=process.env.FUNCTIONS_EMULATOR==='true';
 if(local&&projectId!=='demo-road-trip-arcade')throw new Error('Local tests must use the isolated demo namespace');
@@ -15,7 +17,7 @@ const accountDatabaseServiceUid='lovelysiren-account-service';
 const defaultDatabaseURL=`https://${projectId}-default-rtdb.firebaseio.com`;
 const databaseURL=local?defaultDatabaseURL:process.env.ACCOUNT_DATABASE_URL;
 if(!local){let parsed;try{parsed=new URL(databaseURL);}catch{throw new Error('Dedicated account database URL is required');}if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/'||parsed.origin===defaultDatabaseURL||!parsed.hostname.startsWith('road-trip-arcade-lovelysiren-accounts-')||!(/\.firebaseio\.com$|\.firebasedatabase\.app$/i).test(parsed.hostname))throw new Error('Dedicated isolated account database required');}
-const app=getApps()[0]||initializeApp({projectId,databaseURL,...(local?{}:{databaseAuthVariableOverride:{uid:accountDatabaseServiceUid}})});
+const app=getApps().find(candidate=>candidate.name==='[DEFAULT]')||initializeApp({projectId,databaseURL,databaseAuthVariableOverride:{uid:accountDatabaseServiceUid}});
 const auth=getAuth(app);const db=getDatabase(app);const backend=createAccountBackend({db,auth});
 let identityCallers;try{identityCallers=JSON.parse(process.env.IDENTITY_SERVICE_CALLERS||'[]');}catch{identityCallers=[];}
 export const lovelysirenIdentityApi=onRequest({region:'us-central1',invoker:'private',maxInstances:1,timeoutSeconds:30,memory:'256MiB'},createIdentityHandler({
