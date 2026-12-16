@@ -42,3 +42,11 @@ Authenticator-app recovery is reserved for future Executive Producer approval. T
 ### Activation boundary
 
 Obtain separate billing and live activation authorization. Configure Identity Platform Google and SMS MFA, approved SMS regions and authorized domains, a dedicated admin host, restricted backend IAM and the unexported session handler. Provision the verified administrator UID, role, grant expiry and phone fingerprint through trusted tooling. Validate direct client factor changes, revoked tokens, repeated sends, failed codes, idle timeout, recovery and customer sign-in compatibility in an isolated environment. Keep public registration and existing customer authentication settings unchanged. No live resources were changed in this pass.
+
+## 001C consolidation
+
+The local Product Registry supplies stable product IDs, platforms, status, website, icon and store links. The Mail Center supports drafts, previews, audience selection, scheduling, recall and archive. Publication records indexed delivery targets; private reads require a verified customer resolver. Version History supports platform-specific uniqueness, corrections with revision records, withdrawal and optional announcement drafts.
+
+The public component supports bounded scrolling, expandable entries and incremental loading through a supplied trusted adapter. The Road Trip Arcade page retains its empty state until a public endpoint is authorized. See contracts/admin-game-mail-001.md for the game handoff.
+
+Local verification uses Node 22, Java 21, `node --test tests/admin-sms.test.mjs` and `node scripts/admin-emulators.mjs --test`. The emulator tests use synthetic identities and simulated Google/SMS claims. Browser checks use `node scripts/capture-admin-001.cjs` while the local preview is running. Screenshots are in artifacts/admin-001. The native SMS provider and production IAM remain unverified until a separately authorized live test.
