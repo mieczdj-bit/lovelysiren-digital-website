@@ -1,4 +1,5 @@
 import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
+import {moderatedDisplayName} from './display-name.js';
 import {createHash,randomBytes} from 'node:crypto';
 import {AccountError} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -9,17 +10,18 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
  return {
   async profile(input,token){
    fields(input,['displayName']);if(!('displayName' in input))fail(400,'invalid-input');const a=await authenticate(token);
-   if('displayName' in input&&(typeof input.displayName!=='string'||[...input.displayName.trim()].length<2||[...input.displayName.trim()].length>40||!/^[\p{L}\p{M}\p{N} ._'’-]+$/u.test(input.displayName.trim())))fail(400,'invalid-input');
    if('selectedAvatarId' in input&&(typeof input.selectedAvatarId!=='string'||!/^[-a-z0-9]{1,64}$/.test(input.selectedAvatarId)))fail(400,'invalid-input');
    return firestore.runTransaction(async tx=>{
     const {record,ref}=await read(tx,a);const update={};
     assertEcosystemAccess(record,'profile');
-    if('displayName' in input)update.displayName=input.displayName.trim();
+    const namePolicy=(await tx.get(firestore.doc('accountControls/features'))).data()?.displayNamePolicy||{};
+    const displayName=moderatedDisplayName(input.displayName,namePolicy);
+    update.displayName=displayName;
     if('selectedAvatarId' in input){const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));if(!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
-  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);return {lovelySirenId:r.lovelySirenId,membership:r.membership,displayName:r.displayName||null,selectedAvatarId:r.selectedAvatarId||null};});},
+  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1'};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{
@@ -33,10 +35,14 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
   async deleteAccount(input,token){
    fields(input,['confirm']);if(input.confirm!==true)fail(400,'confirmation-required');
    const a=await authenticate(token);recent(a);
-   const operationId=hash('delete:'+a.uid),secret=randomBytes(32).toString('base64url'),opRef=firestore.doc('companyDeletionOperations/'+operationId);
-   // Fence first. Tombstone mappings permanently prevent reallocation.
+   const secret=randomBytes(32).toString('base64url');
+   let operationId;
+   // Fence first. The deleted ID remains a tombstone; a fresh verified
+   // Google enrollment may replace the subject mapping after completion.
    await firestore.runTransaction(async tx=>{
     const {record,ref,subjectRef,uidRef}=await read(tx,a,{consent:false,closing:true});
+    operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
+    const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}
     tx.update(ref,{state:'closing',deletionOperation:operationId});
     tx.update(subjectRef,{state:'closing'});tx.update(uidRef,{state:'closing'});

@@ -1,4 +1,7 @@
 import {createAchievementSharing} from '../functions/src/achievement-sharing.js';
+import {createPurchaseRestore} from '../functions/src/purchase-restore.js';
+import {createPurchaseLinks} from '../functions/src/purchase-links.js';
+import {moderatedDisplayName} from '../functions/src/display-name.js';
 import {createGameEcosystem} from '../functions/src/game-ecosystem.js';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -101,9 +104,32 @@ try{
  assert.ok(total>=104);assert.equal((await db.doc('adminMailRead/'+hash(b.lovelySirenId+':bulk-104')).get()).exists,false);
  cursor=null;let claimed=0;do{const page=await portal.mailPageAction('full','claim',cursor);claimed+=page.results.filter(r=>r.duplicate===false).length;cursor=page.next;}while(cursor);
  assert.ok(claimed>=1);
+ const originalSubject=subjects.basic;
  const lifecycle=createCompanyLifecycle({...opts,context}),op=await lifecycle.deleteAccount({confirm:true},'basic');
  await assert.rejects(portal.mailAction('basic',privateMail.id,'claim'));
  let done;for(let i=0;i<30;i++){done=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(done.state==='completed')break;}
  assert.equal(done.state,'completed');await assert.rejects(sharing.read(secret));
+ // A new Firebase UID for the same verified Google subject gets a fresh ID.
+ const oldId=a.lovelySirenId,ref='verified_purchase_reference_001';
+ const purchase=createPurchaseLinks({...opts,authorizeService:async()=>({product:'rta'})});
+ const restore=createPurchaseRestore({...opts,authorizeService:async()=>({product:'rta'})});
+ await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'controlled-test',products:{rta:['base']}});
+ // Seed retained evidence as it would exist before deletion.
+ await db.doc('verifiedPurchaseLinks/'+hash('rta:'+ref)).set({product:'rta',sku:'base',lovelySirenId:oldId,state:'active',revision:1});
+ subjects.returning=originalSubject;
+ await assert.rejects(basic(input,'basic'));
+ const fresh=await basic(input,'returning');assert.notEqual(fresh.lovelySirenId,oldId);
+ assert.equal((await portal.account('returning')).balance,0);
+ const request={version:1,lovelySirenId:fresh.lovelySirenId,purchaseRef:ref};
+ await assert.rejects(restore(request,'trusted'));
+ const restored=await restore({...request,verifiedRestore:true},'trusted');assert.equal(restored.state,'active');
+ assert.deepEqual(await restore(request,'trusted'),restored);
+ await assert.rejects(purchase({...request,sku:'base',revision:1,state:'active'},'trusted'));
+ assert.equal((await portal.account('returning')).balance,0);
+ assert.throws(()=>moderatedDisplayName('Admin'));assert.throws(()=>moderatedDisplayName('badword',{prohibited:['badword']}));
+ assert.equal(moderatedDisplayName('  Sunny  Rider '),'Sunny Rider');
+ await lifecycle.profile({displayName:'Sunny Rider'},'returning');
+ await assert.rejects(lifecycle.profile({displayName:'Administrator'},'returning'));
+ const nextDeletion=await lifecycle.deleteAccount({confirm:true},'returning');assert.notEqual(nextDeletion.operationId,op.operationId);
  console.log('PASS ecosystem: basic/full, concurrent awards and claims, replay, history, targeting, recall, schedule, deletion');
 }finally{await db.terminate();}

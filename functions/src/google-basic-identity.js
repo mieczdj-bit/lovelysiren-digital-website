@@ -1,4 +1,5 @@
 import {companyUsername} from './ecosystem-access.js';
+import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {eligibleAdult,publishedPolicies,AccountError} from './accounts.js';
 
@@ -27,9 +28,17 @@ export function createGoogleBasicIdentity({firestore,auth,projectId,enabled=()=>
   return firestore.runTransaction(async tx=>{
    const [control,subject,uid,permit]=await tx.getAll(controlRef,subjectRef,uidRef,permitRef);
    const config=control.data();
-   if(!config?.enabled||config.mode!=='controlled-test')reject(503,'not-ready');
-   if(permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=clock())reject(403,'not-authorized');
-   if(subject.exists||uid.exists){
+   const mode=enrollmentMode(config);
+   if(!mode)reject(503,'not-ready');
+   if(!enrollmentPermit(mode,permit.data(),clock()))reject(403,'not-authorized');
+   // Only a completed deletion may release a Google subject for a fresh UID.
+   const previous=subject.data();
+   const reenroll=previous?.state==='deleted'&&idPattern.test(previous.lovelySirenId||'')&&previous.lovelySirenId!==candidate&&!uid.exists;
+   if(reenroll){
+    const old=await tx.get(firestore.doc('lovelySirenIdentities/'+previous.lovelySirenId));
+    if(!old.exists||old.data().state!=='deleted'||old.data().lovelySirenId!==previous.lovelySirenId)reject(409,'identity-conflict');
+   }
+   if((subject.exists||uid.exists)&&!reenroll){
     const s=subject.data(),u=uid.data();
     if(!s||!u||s.firebaseUid!==token.uid||u.subjectKey!==subjectKey||s.lovelySirenId!==u.lovelySirenId||!idPattern.test(s.lovelySirenId||'')||s.state!=='active'||!['basic','full'].includes(u.membership))reject(409,'identity-conflict');
     const canonical=await tx.get(firestore.doc('lovelySirenIdentities/'+s.lovelySirenId));
@@ -46,8 +55,10 @@ export function createGoogleBasicIdentity({firestore,auth,projectId,enabled=()=>
    if(id.exists||name.exists)reject(409,'retry-later');
    const createdAt=clock(),record={lovelySirenId:candidate,firebaseUid:token.uid,subjectKey,state:'active',companyUsername:companyUsername({lovelySirenId:candidate}),membership:'basic',createdAt,ageCategory:'adult',policyAcceptance:{termsVersion:docs.terms.version,termsSha256:docs.terms.sha256,privacyVersion:docs.privacy.version,privacySha256:docs.privacy.sha256,acceptedAt:createdAt}};
    tx.create(idRef,record);tx.create(nameRef,{lsid:candidate});
-   tx.create(subjectRef,{firebaseUid:token.uid,lovelySirenId:candidate,state:'active'});
+   if(reenroll)tx.set(subjectRef,{firebaseUid:token.uid,lovelySirenId:candidate,state:'active'});
+   else tx.create(subjectRef,{firebaseUid:token.uid,lovelySirenId:candidate,state:'active'});
    tx.create(uidRef,{subjectKey,lovelySirenId:candidate,membership:'basic'});
+   tx.create(firestore.doc('companyAvatarInventory/'+candidate),{owned:{'cartoon-1':{kind:'standard'}}});
    return {lovelySirenId:candidate,membership:'basic',created:true};
   });
  };

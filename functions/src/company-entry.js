@@ -25,6 +25,7 @@ import {createAdminSessionHandler} from './admin-handler.js';
 import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
+import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
 const project=process.env.LOVELYSIREN_FIREBASE_PROJECT_ID;
@@ -118,7 +119,7 @@ export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeou
  const subject=event?.data?.providerData?.find(p=>p.providerId==='google.com')?.uid;
  if(typeof subject!=='string'||!/^\d{5,128}$/.test(subject))throw new HttpsError('permission-denied','Enrollment unavailable.');
  let control,permit;try{[control,permit]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+digest('google.com:'+subject)));}catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
- if(control.data()?.enabled!==true||control.data()?.mode!=='controlled-test'||permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=Date.now())throw new HttpsError('permission-denied','Enrollment unavailable.');
+ if(!enrollmentPermit(enrollmentMode(control.data()),permit.data(),Date.now()))throw new HttpsError('permission-denied','Enrollment unavailable.');
 });
 
 // Separate handlers keep public reads, administration and customer activation independent.

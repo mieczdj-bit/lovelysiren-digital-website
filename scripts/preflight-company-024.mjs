@@ -5,7 +5,7 @@ const cfg=JSON.parse(readFileSync(process.argv[2]||'deployment/company-024/confi
 assert.equal(cfg.projectId,'lovelysirendigital-4efeb');
 assert.equal(cfg.runtime,'nodejs22');assert.equal(cfg.minInstances,0);assert.equal(cfg.maxInstances,1);
 assert.equal(cfg.database,'(default)');
-const required=['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_FEATURES_ENABLED','COMPANY_LINKS_ENABLED','PURCHASE_LINKS_ENABLED','COMPANY_PORTAL_ENABLED','COMPANY_ADMIN_ENABLED','COMPANY_PUBLIC_READ_ENABLED'];
+const required=['BASIC_IDENTITY_ENABLED','COMPANY_PUBLIC_ENROLLMENT_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_FEATURES_ENABLED','COMPANY_LINKS_ENABLED','PURCHASE_LINKS_ENABLED','COMPANY_PORTAL_ENABLED','COMPANY_ADMIN_ENABLED','COMPANY_PUBLIC_READ_ENABLED'];
 for(const gate of required)assert.equal(cfg.gates?.[gate],false,'Unsafe gate '+gate);
 assert.deepEqual(Object.keys(cfg.gates).sort(),required.sort());
 const accounts=Object.values(cfg.serviceAccounts||{});

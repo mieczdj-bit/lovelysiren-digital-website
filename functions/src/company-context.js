@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {AccountError,publishedPolicies} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
@@ -15,8 +16,9 @@ export function createAccountContext({firestore,auth,projectId,enabled=()=>false
  async function read(tx,a,{consent=true,closing=false}={}){
   const [control,permit,subject,uid]=await tx.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+a.subjectKey),firestore.doc('googleSubjects/'+a.subjectKey),firestore.doc('firebaseIdentities/'+a.uidKey));
   const c=control.data(),p=permit.data(),s=subject.data(),u=uid.data();
-  if(!enabled()||c?.enabled!==true||c.mode!=='controlled-test')fail(503,'not-ready');
-  if(p?.enabled!==true||!Number.isFinite(p.expiresAt)||p.expiresAt<=clock())fail(403,'not-authorized');
+  const mode=enrollmentMode(c);
+  if(!enabled()||!mode)fail(503,'not-ready');
+  if(!enrollmentPermit(mode,p,clock()))fail(403,'not-authorized');
   if(!s&&!u)fail(404,'missing-company-account');
   if(!s||!u||s.firebaseUid!==a.uid||u.subjectKey!==a.subjectKey||s.lovelySirenId!==u.lovelySirenId||!idPattern.test(s.lovelySirenId||''))fail(409,'identity-conflict');
   const ref=firestore.doc('lovelySirenIdentities/'+s.lovelySirenId),r=(await tx.get(ref)).data();

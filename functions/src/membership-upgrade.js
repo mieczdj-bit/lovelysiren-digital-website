@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {AccountError,publishedPolicies} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
@@ -15,7 +16,7 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
  async function readState(tx,a){
   const [control,subject,uid]=await tx.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('googleSubjects/'+a.subjectKey),firestore.doc('firebaseIdentities/'+a.uidKey));
   const config=control.data(),s=subject.data(),u=uid.data();
-  if(!enabled()||config?.enabled!==true||config.mode!=='controlled-test')fail(503,'not-ready');
+  if(!enabled()||!enrollmentMode(config))fail(503,'not-ready');
   if(!s||!u||s.firebaseUid!==a.token.uid||s.state!=='active'||u.subjectKey!==a.subjectKey||s.lovelySirenId!==u.lovelySirenId||!idPattern.test(s.lovelySirenId||''))fail(409,'identity-conflict');
   const ref=firestore.doc('lovelySirenIdentities/'+s.lovelySirenId),snap=await tx.get(ref),record=snap.data();
   if(!record||record.state!=='active'||record.subjectKey!==a.subjectKey||record.firebaseUid!==a.token.uid||!['basic','full'].includes(record.membership)||record.membership!==u.membership)fail(403,'account-unavailable');
@@ -29,7 +30,7 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
    return firestore.runTransaction(async tx=>{
     const {config,record}=await readState(tx,a);
     const permit=await tx.get(firestore.doc('basicIdentityTestSubjects/'+a.subjectKey));
-    if(permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=clock())fail(403,'not-authorized');
+    if(!enrollmentPermit(enrollmentMode(config),permit.data(),clock()))fail(403,'not-authorized');
     const docs=publishedPolicies(config.policy,clock());
     if(input.accepted!==true||input.termsVersion!==docs.terms.version||input.privacyVersion!==docs.privacy.version)fail(403,'consent-required');
     if(record.membership==='full')return {membership:'full',lovelySirenId:record.lovelySirenId};
@@ -49,7 +50,7 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
     const grantRef=firestore.doc('membershipGrants/'+hash(input.grant)),grant=(await tx.get(grantRef)).data();
     if(!grant||grant.uid!==a.token.uid||grant.subjectKey!==a.subjectKey||grant.lsid!==record.lovelySirenId||grant.expiresAt<=clock())fail(403,'invalid-grant');
     const permit=await tx.get(firestore.doc('basicIdentityTestSubjects/'+a.subjectKey));
-    if(permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=clock())fail(403,'not-authorized');
+    if(!enrollmentPermit(enrollmentMode(config),permit.data(),clock()))fail(403,'not-authorized');
     const docs=publishedPolicies(config.policy,clock());
     if(grant.terms!==docs.terms.sha256||grant.privacy!==docs.privacy.sha256)fail(409,'policy-changed');
     if(record.membership==='basic'){

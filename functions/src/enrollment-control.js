@@ -1,0 +1,11 @@
+// Production enrollment requires an independent server gate and reviewed
+// database approvals. Controlled-test permits never authorize public signup.
+export function enrollmentMode(control,publicEnabled=process.env.COMPANY_PUBLIC_ENROLLMENT_ENABLED==='true'){
+ if(control?.enabled!==true)return null;
+ if(control.mode==='controlled-test')return 'controlled-test';
+ if(control.mode==='production-approved'&&publicEnabled&&control.enrollmentApproved===true&&control.agePrivacyApproved===true)return 'production-approved';
+ return null;
+}
+export function enrollmentPermit(mode,permit,now){
+ return mode==='production-approved'||mode==='controlled-test'&&permit?.enabled===true&&Number.isFinite(permit.expiresAt)&&permit.expiresAt>now;
+}

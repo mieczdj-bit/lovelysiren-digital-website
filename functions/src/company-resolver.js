@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {AccountError,publishedPolicies} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
@@ -13,9 +14,10 @@ export function createCompanyResolver({firestore,auth,projectId,enabled=()=>fals
   return firestore.runTransaction(async tx=>{
    const [control,subject,uid]=await tx.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('googleSubjects/'+key),firestore.doc('firebaseIdentities/'+hash(projectId+':'+token.uid)));
    const c=control.data(),s=subject.data(),u=uid.data();
-   if(!enabled()||c?.enabled!==true||c.mode!=='controlled-test')fail(503,'not-ready');
+   const mode=enrollmentMode(c);
+   if(!enabled()||!mode)fail(503,'not-ready');
    const permit=await tx.get(firestore.doc('basicIdentityTestSubjects/'+key));
-   if(permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=clock())fail(403,'not-authorized');
+   if(!enrollmentPermit(mode,permit.data(),clock()))fail(403,'not-authorized');
    if(!s&&!u)fail(404,'missing-company-account');
    if(!s||!u||s.firebaseUid!==token.uid||s.state!=='active'||u.subjectKey!==key||s.lovelySirenId!==u.lovelySirenId||!/^lsid_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s.lovelySirenId||''))fail(409,'identity-conflict');
    const r=(await tx.get(firestore.doc('lovelySirenIdentities/'+s.lovelySirenId))).data();
