@@ -20,6 +20,7 @@ export function createCompanyResolver({firestore,auth,projectId,enabled=()=>fals
    if(!s||!u||s.firebaseUid!==token.uid||s.state!=='active'||u.subjectKey!==key||s.lovelySirenId!==u.lovelySirenId||!/^lsid_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s.lovelySirenId||''))fail(409,'identity-conflict');
    const r=(await tx.get(firestore.doc('lovelySirenIdentities/'+s.lovelySirenId))).data();
    if(!r||r.state!=='active'||r.ageCategory!=='adult'||r.firebaseUid!==token.uid||r.subjectKey!==key||r.membership!==u.membership||!['basic','full'].includes(r.membership))fail(403,'account-unavailable');
+   if(token.firebase.sign_in_provider==='password'&&r.membership!=='full')fail(403,'membership-required');
    const docs=publishedPolicies(c.policy,clock()),a=r.policyAcceptance;
    if(!a||a.termsSha256!==docs.terms.sha256||a.privacySha256!==docs.privacy.sha256||a.termsVersion!==docs.terms.version||a.privacyVersion!==docs.privacy.version)fail(428,'consent-required');
    return {lovelySirenId:s.lovelySirenId,membership:r.membership};

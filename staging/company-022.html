@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>LovelySiren Accounts — controlled test</title><link rel="stylesheet" href="test.css"></head>
+<body><main><h1>LovelySiren Accounts</h1><p>Private controlled test. Use only the authorized adult test identity.</p>
+<p id="status" role="status" aria-live="polite">Waiting for configuration.</p>
+<section><h2>Sign in</h2><button id="google" disabled>Sign in with Google</button>
+<form id="password-login"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button disabled>Sign in with password</button></form>
+<form id="reset"><label>Recovery email <input name="email" type="email" autocomplete="email" required></label><button disabled>Send password reset</button></form></section>
+<section><h2>Basic Identity</h2><form id="enroll"><label>Date of birth <input name="birthDate" type="date" autocomplete="bday" required></label>
+<label><input name="accepted" type="checkbox" required> I am at least 18 and accept the current Website Terms and Privacy Policy.</label>
+<p><a href="https://lovelysirendigital.com/terms.html" target="_blank" rel="noopener">Website Terms</a> · <a href="https://lovelysirendigital.com/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p><button disabled>Enroll or recognize</button></form>
+<button id="resolve" disabled>Recognize returning account</button><p>Permanent ID <output id="identity">—</output></p></section>
+<section><h2>Full Membership</h2><form id="upgrade"><label><input name="accepted" type="checkbox" required> I accept the current terms and privacy policy for membership.</label>
+<label>Google account email <input name="email" type="email" autocomplete="username" required></label>
+<label>New password <input name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></label>
+<button disabled>Link password</button></form>
+<p>Verify your email before completing the upgrade. Your password is never saved by this page.</p>
+<form id="complete"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button disabled>Complete upgrade</button></form></section>
+<button id="logout" disabled>Sign out</button></main><script type="module" src="test.js"></script></body></html>
+EOF

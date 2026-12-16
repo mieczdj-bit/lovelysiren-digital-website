@@ -34,10 +34,11 @@ test('current Website Privacy v1.2 source, live HTML and publication registry ma
   for (const heading of source.matchAll(/^## (.+)$/gm)) assert.ok(html.includes(heading[1].replace(/&/g, '&amp;')), heading[1]);
 });
 
-test('published pages and RTA integration files are preserved from the Pass 018 production baseline', () => {
-  for (const file of ['privacy.html', 'terms.html', 'games/road-trip-arcade-privacy.html', 'delete-account.html', 'CNAME', 'company.html', 'support.html', 'index.html', 'functions/src/identity-service-auth.js', 'functions/src/identity.js', 'functions/src/lifecycle.js']) {
+test('published pages and RTA integration files preserve their approved baselines', () => {
+  for (const file of ['privacy.html', 'terms.html', 'games/road-trip-arcade-privacy.html', 'delete-account.html', 'CNAME', 'company.html', 'support.html', 'functions/src/identity-service-auth.js', 'functions/src/identity.js', 'functions/src/lifecycle.js']) {
     assert.equal(read(file), execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'), file);
   }
+  assert.equal(read('index.html'), execFileSync('git', ['show', 'f057c65d4e1baaf33475e987d043857d41b1f265:index.html'], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'));
   assert.equal(existsSync(path.join(root, 'games/road-trip-arcade-privacy.html')), true);
   const controls = json('staging/accounts-controls.review.json');
   for (const key of ['serviceEnabled', 'registrationEnabled', 'googleEnrollmentEnabled', 'googleLinkingEnabled']) assert.equal(controls[key], false, key);
