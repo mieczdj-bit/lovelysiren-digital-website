@@ -36,13 +36,11 @@ try{
  await assert.rejects(lifecycle.profile({selectedAvatarId:'test-pearl'},'one'));
  await Promise.all(Array.from({length:3},()=>features.websiteVisit('one')));
  await assert.rejects(features.redeemAvatar({avatarId:'test-shell',requestId:'no'},'two'));
- await Promise.all(Array.from({length:3},()=>features.redeemAvatar({avatarId:'test-shell',requestId:'same'},'one')));
- await features.selectAvatar({avatarId:'test-shell'},'one');
- assert.equal((await portal.account('one')).balance,10);assert.equal((await portal.account('two')).balance,0);
+ assert.equal((await portal.account('one')).balance,15);assert.equal((await portal.account('two')).balance,0);
  await db.doc('adminPermissions/admin').set({enabled:true,roles:['administrator'],sessionExpiresAt:now+600000});
  const sessions=createAdminAuth({db,auth,projectId,enabled:()=>true,verifyProvider:()=>true,verifyMfa:()=>true,verifySessionFactor:()=>true});
  const admin=createAdminPortal({db,sessionAuth:sessions,enabled:()=>true}),s=await sessions.start('admin');
- const msg={title:'Private test',subject:'Hello',body:'Test only',category:'General Announcement',audience:{kind:'account',accountId:one.lovelySirenId},publishAt:now};
+ const msg={title:'Private test',subject:'Hello',body:'Test only',category:'General Announcement',audience:{kind:'account',accountId:one.lovelySirenId},publishAt:now,expiresAt:now+86400000};
  const {id}=await admin.save('mail',{data:msg},s.secret);await admin.transition('mail',{id,action:'publish',confirmed:true},s.secret);
  assert.equal((await portal.mailbox('two')).messages.length,0);
  assert.ok((await portal.mailbox('one')).messages.some(m=>m.id===id&&!m.removed));

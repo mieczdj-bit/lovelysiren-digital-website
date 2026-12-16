@@ -35,7 +35,7 @@ await db.doc('adminPermissions/admin').set({enabled:true,roles:['administrator']
 const sessionAuth=createAdminAuth({db,auth,projectId,enabled:()=>true,verifyProvider:()=>true,verifyMfa:()=>true,verifySessionFactor:()=>true});
 const admin=createAdminPortal({db,sessionAuth,enabled:()=>true});
 const session=await sessionAuth.start('admin');
-const draft=await admin.save('mail',{data:{title:'Synthetic welcome',subject:'Welcome',body:'Local test message.',category:'General Announcement',audience:{kind:'all'},publishAt:now}},session.secret);
+const draft=await admin.save('mail',{data:{title:'Synthetic welcome',subject:'Welcome',body:'Local test message.',category:'General Announcement',audience:{kind:'all'},publishAt:now,expiresAt:now+86400000}},session.secret);
 await admin.transition('mail',{id:draft.id,action:'publish',confirmed:true},session.secret);
 const files={'/':'index.html','/portal.js':'portal.js','/portal.css':'portal.css','/client.js':'client.js'};
 http.createServer(async(req,res)=>{
@@ -49,7 +49,7 @@ http.createServer(async(req,res)=>{
  if(path==='/local/login'){res.setHeader('set-cookie','test_session=player; HttpOnly; SameSite=Strict; Path=/');return send(200,{ok:true});}
  if(path==='/local/logout'){res.setHeader('set-cookie','test_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});}
  if(!token)return send(401,{error:'sign-in-required'});
- const routes={account:()=>portal.account(token),mail:()=>portal.mailbox(token,body.after),releases:()=>portal.releases(body.product,body.after), 'mail-read':()=>portal.markRead(token,body.id),profile:()=>lifecycle.profile(body,token),'upgrade-prepare':()=>membership.prepare({accepted:body.accepted,termsVersion:'v1',privacyVersion:'v2'},token),'upgrade-complete':()=>membership.complete({grant:body.grant},token+':password'),select:()=>features.selectAvatar(body,token),standard:()=>features.claimStandard(body,token),redeem:()=>features.redeemAvatar(body,token),delete:()=>lifecycle.deleteAccount(body,token),resume:()=>lifecycle.resumeDeletion({operationId:body.operationId,secret:body.secret})};
+ const routes={'website-event':()=>features.websiteVisit(token,body.event,body.product),'features-page':()=>portal.featurePage(token,body.kind,body.after),'mail-action':()=>portal.mailAction(token,body.id,body.kind),'mail-bulk':()=>portal.mailBulk(token,body.ids,body.kind),account:()=>portal.account(token),mail:()=>portal.mailbox(token,body.after),releases:()=>portal.releases(body.product,body.after), 'mail-read':()=>portal.markRead(token,body.id),profile:()=>lifecycle.profile(body,token),'upgrade-prepare':()=>membership.prepare({accepted:body.accepted,termsVersion:'v1',privacyVersion:'v2'},token),'upgrade-complete':()=>membership.complete({grant:body.grant},token+':password'),select:()=>features.selectAvatar(body,token),standard:()=>features.claimStandard(body,token),redeem:()=>features.redeemAvatar(body,token),delete:()=>lifecycle.deleteAccount(body,token),resume:()=>lifecycle.resumeDeletion({operationId:body.operationId,secret:body.secret})};
  const action=routes[path.replace('/local/','')];if(!action)return send(404,{error:'not-found'});
  return send(200,await action());
  }catch(e){send(e.status||503,{error:e.code||'temporarily-unavailable'});}

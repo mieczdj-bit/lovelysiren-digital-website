@@ -18,6 +18,8 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   if(company){const index=(await db.doc('companyProductIndex/'+account).get()).data()||{};
    products=registry.filter(p=>p.active&&index[p.serviceId||p.id]).map(p=>p.id);
   }
+  let record=null,purchases=[];
+  if(account){record=(await db.doc('lovelySirenIdentities/'+account).get()).data();const q=await db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',account).limit(501).get();if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());}
   const targets=['all',...products.map(p=>'product:'+p),...(account?['account:'+account]:[])];
   // Firestore array-contains-any permits at most 30 values. Merge ordered
   // batches by document ID before applying the shared cursor.
@@ -32,9 +34,15 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   const docs=ordered.slice(0,100);
   const reads=account&&docs.length?await db.getAll(...docs.map(d=>db.doc('adminMailRead/'+hash(account+':'+d.id)))):[];
   const messages=docs.flatMap((d,i)=>{const m=d.data();
-   if(!products.some(p=>eligible(m.data.audience,p,account))&&m.data.audience.kind!=='all'&&!(m.data.audience.kind==='account'&&m.data.audience.accountId===account))return [];
+   const a=m.data.audience;
+   if(!account&&(m.data.accountsOnly!==false||!['all','products'].includes(a.kind)))return [];
+   let allowed=a.kind==='all'||a.kind==='account'&&a.accountId===account||a.kind==='products'&&products.some(p=>a.products.includes(p));
+   if(a.kind==='created')allowed=!!record&&record.createdAt>=a.from&&record.createdAt<=a.to;
+   if(a.kind==='entitlements')allowed=!!account&&purchases.some(p=>p.state==='active'&&a.skus.includes(p.product+':'+p.sku));
+   if(!allowed)return [];
+   if(reads[i]?.data()?.deletedAt)return [{id:d.id,removed:true,updatedAt:m.syncAt}];
    if(!active(m,now))return [{id:d.id,removed:true,updatedAt:m.syncAt}];
-   return [{id:d.id,subject:m.data.subject,body:m.data.body,category:m.data.category,actionUrl:m.data.actionUrl||null,publishedAt:m.publishedAt,expiresAt:m.data.expiresAt||null,updatedAt:m.syncAt,readAt:reads[i]?.data()?.readAt||null}];
+   return [{id:d.id,subject:m.data.subject,body:m.data.body,category:m.data.category,actionUrl:m.data.actionUrl||null,publishedAt:m.publishedAt,expiresAt:m.data.expiresAt||null,updatedAt:m.syncAt,readAt:reads[i]?.data()?.readAt||null,attachments:m.data.attachments||[],claimed:reads[i]?.data()?.claimed||false}];
   });
   return {messages,cursor:docs.length?{at:docs.at(-1).data().syncAt,id:docs.at(-1).id}:cursor,serverTime:now,hasMore:ordered.length>100};
  }
@@ -59,16 +67,16 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
    }
    if(!m||!active(m,clock())||!allowed)fail(404,'not-found');
    const read=db.doc('adminMailRead/'+hash(account+':'+id)),old=await tx.get(read);
-   if(!old.exists)tx.create(read,{account,id,readAt:clock()});});
+   tx.set(read,{...(old.data()||{}),account,id,updatedAt:clock(),readAt:old.data()?.readAt||clock()});});
  }
  async function readChanges(token,after={at:0,id:''}){
   const account=await identity(token);
   if(!account||!after||!Number.isFinite(after.at)||after.at<0||after.at>clock()||typeof after.id!=='string'||after.id.length>128)fail(403,'not-authorized');
-  let query=db.collection('adminMailRead').where('account','==',account).orderBy('readAt').orderBy('__name__').limit(101);
-  if(after.id)query=query.startAfter(after.at,after.id);else if(after.at)query=query.where('readAt','>',after.at);
+  let query=db.collection('adminMailRead').where('account','==',account).orderBy('updatedAt').orderBy('__name__').limit(101);
+  if(after.id)query=query.startAfter(after.at,after.id);else if(after.at)query=query.where('updatedAt','>',after.at);
   const q=await query.get();
   const docs=q.docs.slice(0,100);
-  return {items:docs.map(d=>({id:d.data().id,readAt:d.data().readAt})),after:docs.length?{at:docs.at(-1).data().readAt,id:docs.at(-1).id}:after,hasMore:q.size>100};
+  return {items:docs.map(d=>({id:d.data().id,readAt:d.data().readAt,claimed:!!d.data().claimed,deleted:!!d.data().deletedAt})),after:docs.length?{at:docs.at(-1).data().updatedAt,id:docs.at(-1).id}:after,hasMore:q.size>100};
  }
  return {retrieve,releases,markRead,readChanges};
 }

@@ -23,8 +23,8 @@ factor='totp';await assert.rejects(sessions.start('valid'));factor='phone';
 provider='password';await assert.rejects(sessions.start('valid'));provider='google.com';
 uid='customer';await assert.rejects(sessions.start('valid'));uid='admin';
 const {secret}=await sessions.start('valid');assert.equal(await portal.authorize(secret),'admin');
-const mail={title:'Test',subject:'Hello',body:'Safe text',category:'General Announcement',publishAt:now};
-async function publish(audience,extra={}){const {id}=await portal.save('mail',{data:{...mail,audience,...extra}},secret);await portal.transition('mail',{id,action:'publish',confirmed:true},secret);return id}
+const mail={title:'Test',subject:'Hello',body:'Safe text',category:'General Announcement',publishAt:now,expiresAt:now+86400000,accountsOnly:false};
+async function publish(audience,extra={}){const {id}=await portal.save('mail',{data:{...mail,audience,...(['account','created','entitlements'].includes(audience.kind)?{accountsOnly:true}:{}),...extra}},secret);await portal.transition('mail',{id,action:extra.publishAt>now?'schedule':'publish',confirmed:true},secret);return id}
 const all=await publish({kind:'all'}),single=await publish({kind:'products',products:['road-trip-arcade']}),privateId=await publish({kind:'account',accountId:account});
 const guestMessages=(await delivery.retrieve({product:'road-trip-arcade'})).messages.filter(m=>!m.removed);
 assert.deepEqual(new Set(guestMessages.map(m=>m.id)),new Set([all,single]));

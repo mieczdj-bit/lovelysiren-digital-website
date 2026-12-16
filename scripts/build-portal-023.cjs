@@ -5,6 +5,7 @@ if(!configPath)throw Error('Provide an approved external public Firebase configu
 const cfg=JSON.parse(fs.readFileSync(configPath,'utf8')),url=new URL(cfg.endpoint);
 if(cfg.firebase?.projectId!=='lovelysirendigital-4efeb'||!cfg.firebase.apiKey||!cfg.firebase.appId||url.protocol!=='https:'||!(/\.(run\.app|cloudfunctions\.net)$/.test(url.hostname)))throw Error('Invalid company configuration');
 const out=path.join(root,'work/portal-023-controlled');fs.mkdirSync(out,{recursive:true});
+fs.cpSync(path.join(root,'staging/customer-portal/art'),path.join(out,'art'),{recursive:true});
 for(const f of ['index.html','portal.css'])fs.copyFileSync(path.join(root,'staging/customer-portal',f),path.join(out,f));
 esbuild.buildSync({stdin:{contents:"import {createCompanyClient} from './staging/company-021c-client.js';export const companyClient=createCompanyClient("+JSON.stringify(cfg)+");",resolveDir:root},bundle:true,format:'esm',outfile:path.join(out,'client.js'),target:'es2022'});
 esbuild.buildSync({entryPoints:[path.join(root,'staging/customer-portal/portal.js')],bundle:true,format:'esm',external:['./client.js'],outfile:path.join(out,'portal.js'),target:'es2022'});

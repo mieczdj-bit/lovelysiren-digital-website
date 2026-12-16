@@ -2,7 +2,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {AdminError} from './admin-portal.js';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const fail=(status,code)=>{throw new AdminError(status,code)};
-const permissions={administrator:['portal','mail','releases','products'],mailEditor:['portal','mail'],releaseEditor:['portal','releases','products']};
+const permissions={administrator:['portal','mail','releases','products','catalog'],mailEditor:['portal','mail'],releaseEditor:['portal','releases','products']};
 export const phoneFingerprint=phone=>digest('admin-phone:'+phone);
 export const maskPhone=phone=>typeof phone==='string'&&/^\+[1-9]\d{7,14}$/.test(phone)?'••• '+phone.slice(-4):'Verified phone';
 export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.now,verifyMfa=(t,u,p)=>{

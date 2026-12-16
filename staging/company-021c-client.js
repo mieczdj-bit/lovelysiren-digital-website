@@ -39,8 +39,11 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
   featureProfile:()=>call('features.profile.v1',{}),
   selectAvatar:avatarId=>call('avatar.select.v1',{avatarId}),
   claimStandardAvatar:avatarId=>call('avatar.standard.v1',{avatarId}),
-  redeemAvatar:(avatarId,requestId)=>call('avatar.redeem.v1',{avatarId,requestId}),
-  websiteVisit:()=>call('achievement.website-visit.v1',{}),
+
+  websiteEvent:(event,product)=>call('achievement.website-visit.v1',{event,product}),
+   websiteVisit:()=>call('achievement.website-visit.v1',{}),
+   portalMailAction:(id,kind)=>call('portal.mail-action.v1',{id,kind}),
+   portalMailBulk:(ids,kind)=>call('portal.mail-bulk.v1',{ids,kind}),
   portalAccount:()=>call('portal.account.v1',{}),
   portalMail:after=>call('portal.mail.v1',after?{after}:{}),
   portalMarkRead:id=>call('portal.mail-read.v1',{id}),

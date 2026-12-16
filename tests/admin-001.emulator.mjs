@@ -38,7 +38,7 @@ await assert.rejects(strict.check(adminSession));
 await sessions.failed('invalid');assert.ok((await db.collection('adminAudit').where('action','==','login-failed').get()).size);
 const expired=createAdminAuth({db,auth,projectId,enabled:()=>true,clock:()=>now+3600001});
 await assert.rejects(expired.check(adminSession));
-const mail={title:'Test',subject:'Hello',body:'Safe text',audience:{kind:'all'},category:'General Announcement',publishAt:now};
+const mail={title:'Test',subject:'Hello',body:'Safe text',audience:{kind:'all'},category:'General Announcement',publishAt:now,expiresAt:now+86400000,accountsOnly:false};
 await assert.rejects(p.save('mail',{data:{...mail,body:'<script>'}},adminSession));
 const {id}=await p.save('mail',{data:mail},adminSession);
 await assert.rejects(p.transition('mail',{id,action:'publish'},adminSession));

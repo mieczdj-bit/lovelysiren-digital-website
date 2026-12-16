@@ -1,3 +1,5 @@
+import {createMailboxActions} from './mailbox-actions.js';
+import {AVATARS} from './ecosystem-catalog.js';
 import {AccountError} from './accounts.js';
 import {createHash} from 'node:crypto';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -8,6 +10,7 @@ const key=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._-]{0,63}$/.test(x);
 // Local, gated read model. Product services remain the authority for purchases.
 export function createCustomerPortal({firestore,context,enabled=()=>false,clock=Date.now}){
  const {authenticate,read}=context;
+ const actions=createMailboxActions({db:firestore,context,clock,enabled});
  const delivery=createAdminDelivery({db:firestore,clock,verifyWriteAccount:async(tx,token)=>(await read(tx,await authenticate(token))).record.lovelySirenId,authorizeCustomer:async token=>{
   const a=await authenticate(token);
   return firestore.runTransaction(async tx=>(await read(tx,a)).record.lovelySirenId);
@@ -26,20 +29,17 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
    const products=registry.filter(g=>links[g.serviceId||g.id]);
    const purchases=await tx.get(firestore.collection('verifiedPurchaseLinks').where('lovelySirenId','==',id).limit(501));
    if(purchases.size>500)fail(409,'capacity-review-required');
-   const definitions=Object.entries(cfg.achievements||{}).filter(([k,d])=>key(k)&&d&&typeof d==='object');
-   if(definitions.length>200)fail(409,'catalog-review-required');
-   const achievements=definitions.length?await tx.getAll(...definitions.map(([key])=>firestore.doc('companyAchievementRecords/'+hash(id+':'+key)))):[];
-   const allowedDefinitions=definitions.map(([id,d],i)=>{
-    const completion=p.achievements?.[id]||achievements[i]?.data();
-    if(d.hidden&&!completion)return null;
-    return {id,title:typeof d.title==='string'?d.title:id,completedAt:completion?.completedAt||null,points:completion?d.points:null,progress:completion?1:0};
-   }).filter(Boolean);
+   const earned=await tx.get(firestore.collection('companyAchievementRecords').where('lsid','==',id).orderBy('completedAt','desc').limit(101));
+   const allowedDefinitions=earned.docs.slice(0,5).map(d=>{const v=d.data();return {id:v.key,title:v.title||v.key,description:v.description||'',origin:v.origin||'company',artwork:v.artwork||null,completedAt:v.completedAt,points:v.points??null,definitionVersion:v.definitionVersion||1};});
+   const stats=await tx.get(firestore.collection('companyStatisticRecords').where('lsid','==',id).limit(501));
+   if(stats.size>500)fail(409,'capacity-review-required');
+   const count=await tx.get(firestore.collection('companyAchievementRecords').where('lsid','==',id).count());
    return {lovelySirenId:id,membership:r.membership,displayName:r.displayName||null,selectedAvatarId:r.selectedAvatarId||null,
     products,purchases:purchases.docs.map(d=>{const v=d.data();return {product:v.product,sku:v.sku,state:v.state,revision:v.revision}}),
-    achievements:allowedDefinitions,statistics:p.stats||{},balance:rw.available||0,lifetimeEarned:rw.lifetimeEarned||0,
+    achievements:allowedDefinitions,achievementTotal:count.data().count,statistics:Object.fromEntries(stats.docs.map(d=>[d.data().key,d.data().value])),balance:rw.available||0,lifetimeEarned:rw.lifetimeEarned||0,
     transactions:Object.entries(rw.transactions||{}).map(([id,t])=>({id,...t})).sort((a,b)=>b.at-a.at),
     ownedAvatars:Object.entries(inv.owned||{}).map(([id,v])=>({id,...v})),
-    catalog:{standard:cfg.standardAvatars||[],premium:cfg.premiumAvatars||{}}};
+    catalog:{avatars:[...AVATARS,...(cfg.avatarCollections||[])].filter(v=>v.kind==='standard'||links[v.product]||inv.owned?.[v.id]),standard:AVATARS.filter(v=>v.kind==='standard').map(v=>v.id),premium:{}}};
   });
  }
  return {account,
@@ -55,8 +55,10 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
     return {items:docs.map(d=>{const {lsid,...value}=d.data();return {id:d.id,...value}}),next:snap.size>100?docs.at(-1).id:null};
    });
   },
+  async mailAction(token,id,kind){return actions.action(token,id,kind);},
+  async mailBulk(token,ids,kind){return actions.bulk(token,ids,kind);},
   async mailbox(token,after){if(!enabled()||!token)fail(403,'not-authorized');return delivery.retrieve({company:true,token,after});},
-  async markRead(token,id){if(!enabled()||!token)fail(403,'not-authorized');return delivery.markRead(token,null,id);},
+  async markRead(token,id){if(!enabled()||!token)fail(403,'not-authorized');return actions.action(token,id,'read');},
   async readChanges(token,after){if(!enabled())fail(503,'not-ready');return delivery.readChanges(token,after);},
   async releases(product,after){if(!enabled())fail(503,'not-ready');return delivery.releases(product,after);}
  };

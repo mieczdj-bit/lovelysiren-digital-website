@@ -2,6 +2,6 @@
  "indexes":[
   {"collectionGroup":"adminReleases","queryScope":"COLLECTION","fields":[{"fieldPath":"data.product","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"data.date","order":"DESCENDING"}]},
   {"collectionGroup":"adminMail","queryScope":"COLLECTION","fields":[{"fieldPath":"deliveryTargets","arrayConfig":"CONTAINS"},{"fieldPath":"syncAt","order":"ASCENDING"}]},
-  {"collectionGroup":"adminMailRead","queryScope":"COLLECTION","fields":[{"fieldPath":"account","order":"ASCENDING"},{"fieldPath":"readAt","order":"ASCENDING"}]}
+  {"collectionGroup":"adminMailRead","queryScope":"COLLECTION","fields":[{"fieldPath":"account","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"ASCENDING"}]}
  ],"fieldOverrides":[]
 }

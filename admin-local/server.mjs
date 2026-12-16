@@ -5,6 +5,7 @@ import {randomBytes} from 'node:crypto';
 const require=createRequire(new URL('../functions/package.json',import.meta.url));
 const {initializeApp}=require('firebase-admin/app'),{getAuth}=require('firebase-admin/auth'),{getFirestore}=require('firebase-admin/firestore');
 import {createAdminPortal,AdminError} from '../functions/src/admin-portal.js';
+import {createEcosystemAdmin} from '../functions/src/ecosystem-admin.js';
 import {createAdminAuth} from '../functions/src/admin-auth.js';
 import {createAdminDelivery} from '../functions/src/admin-delivery.js';
 const projectId='demo-lovelysiren-admin';
@@ -21,6 +22,7 @@ const sessionAuth=createAdminAuth({db,auth,projectId,enabled:()=>true,
  verifyMfa:t=>t.uid==='synthetic-admin'&&t.firebase?.sign_in_provider==='password',
  verifySessionFactor:()=>true});
 const portal=createAdminPortal({db,sessionAuth,enabled:()=>true});
+const catalog=createEcosystemAdmin({db,authorize:portal.authorize});
 const delivery=createAdminDelivery({db,authorizeCustomer:async token=>{throw new AdminError(403,'customer-contract-not-configured')}});
 const files={'/':'index.html','/admin/':'index.html','/admin':'index.html','/portal.js':'portal.js','/portal.css':'portal.css','/login.js':'login.js','/google-auth.js':'google-auth.js'};
 const mime={html:'text/html',js:'text/javascript',css:'text/css'};
@@ -47,6 +49,9 @@ http.createServer(async(req,res)=>{
   if(url.pathname==='/public/releases')return send(200,await delivery.releases('road-trip-arcade',body.after));
   if(url.pathname==='/public/mail')return send(200,await delivery.retrieve({product:'road-trip-arcade',after:body.after||0}));
   await portal.authorize(session);
+  if(url.pathname==='/mail/preview')return send(200,await portal.preview(session,body.data));
+  if(url.pathname==='/catalog/list')return send(200,await catalog.list(session));
+  if(url.pathname==='/catalog/update')return send(200,await catalog.update(session,body));
   if(url.pathname==='/products')return send(200,{products:portal.products(),categories:portal.categories});
   const [_,kind,action]=url.pathname.split('/');
   if(!['mail','release'].includes(kind))return send(404,{error:'not-found'});

@@ -1,3 +1,5 @@
+import {createGameEcosystem} from './game-ecosystem.js';
+import {createEcosystemAdmin} from './ecosystem-admin.js';
 import {initializeApp,getApps} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
@@ -45,12 +47,14 @@ const context=createAccountContext({firestore,auth,projectId:project,enabled:ide
 const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
+const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
 const portal=createCustomerPortal({firestore,context,enabled:()=>process.env.COMPANY_PORTAL_ENABLED==='true'});
 const links=createProductLinking({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_LINKS_ENABLED==='true'});
 const lifecycleEnabled=()=>process.env.COMPANY_LIFECYCLE_ENABLED==='true';
 const adminEnabled=()=>process.env.COMPANY_ADMIN_ENABLED==='true';
 const adminAuth=createAdminAuth({db:firestore,auth,projectId:project,enabled:adminEnabled});
 const adminPortal=createAdminPortal({db:firestore,sessionAuth:adminAuth,enabled:adminEnabled});
+const catalogAdmin=createEcosystemAdmin({db:firestore,authorize:adminPortal.authorize});
 const adminDelivery=createAdminDelivery({db:firestore});
 const adminSession=createAdminSessionHandler({sessionAuth:adminAuth,allowedOrigin:process.env.COMPANY_ADMIN_ORIGIN});
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -70,8 +74,9 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
    return res.json(await lifecycle.resumeDeletion(req.body));
   }
-  if(['features.ingest.v1','product.link.complete.v1'].includes(path)){
+  if(['features.ingest.v1','product.link.complete.v1','ecosystem.game.v1'].includes(path)){
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
+   if(path==='ecosystem.game.v1')return res.json(await gameEcosystem(req.body,req.get('Authorization')));
    return res.json(await (path==='features.ingest.v1'?features.ingest(req.body,req.get('Authorization')):links.complete(req.body,req.get('Authorization'))));
   }
   if(['purchase.apply.v1','purchase.restore.v1'].includes(path)){
@@ -88,8 +93,8 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   const bearer=req.get('Authorization')||'';
   if(!/^Bearer [A-Za-z0-9_.-]{20,10000}$/.test(bearer))throw new AccountError(401,'sign-in-required');
   const lifecycleRoutes=['profile.read.v1','profile.update.v1','policy.accept.v1','account.delete.v1'];
-  const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','avatar.redeem.v1','achievement.website-visit.v1'];
-  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1'];
+  const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','achievement.website-visit.v1'];
+  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1','portal.mail-action.v1','portal.mail-bulk.v1'];
   if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes].includes(path))throw new AccountError(404,'not-found');
   if(['membership.prepare.v1','membership.complete.v1'].includes(path)&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='identity.resolve.v1'&&!identityEnabled())throw new AccountError(503,'not-ready');
@@ -100,7 +105,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   if(featureRoutes.includes(path)&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   await throttle(bearer.slice(7));
   const token=bearer.slice(7);
-  const routes={'portal.account.v1':()=>portal.account(token),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
+  const routes={'portal.account.v1':()=>portal.account(token),'portal.mail-action.v1':()=>portal.mailAction(token,req.body.id,req.body.kind),'portal.mail-bulk.v1':()=>portal.mailBulk(token,req.body.ids,req.body.kind),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token,req.body.event||'sign-in',req.body.product||null),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
   const result=path==='portal.features-page.v1'?await portal.featurePage(token,req.body.kind,req.body.after):routes[path]?await routes[path]():path==='identity.basic.v1'?await basic(req.body,bearer.slice(7)):path==='identity.resolve.v1'?await resolve(bearer.slice(7)):path==='membership.prepare.v1'?await membership.prepare(req.body,bearer.slice(7)):await membership.complete(req.body,bearer.slice(7));
   return res.json({version:1,...result});
  }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
@@ -123,6 +128,9 @@ export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.CO
   if(req.method!=='POST'||req.get('Origin')!==process.env.COMPANY_ADMIN_ORIGIN||!req.is('application/json')||req.rawBody?.length>20000)throw Error();
   const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__Host-admin_session='))?.slice('__Host-admin_session='.length)||'';
   if(path==='products') {await adminPortal.authorize(cookie,false,'products');return res.json({products:adminPortal.products(),categories:adminPortal.categories});}
+  if(path==='mail/preview')return res.json(await adminPortal.preview(cookie,req.body.data));
+  if(path==='catalog/list')return res.json(await catalogAdmin.list(cookie));
+  if(path==='catalog/update')return res.json(await catalogAdmin.update(cookie,req.body));
   const [kind,action]=path.split('/');
   if(!['mail','release'].includes(kind))throw Error();
   if(action==='list')return res.json(await adminPortal.list(kind,cookie,req.body?.after));
