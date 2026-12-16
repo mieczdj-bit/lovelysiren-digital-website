@@ -1,0 +1,12 @@
+import {mkdir,copyFile,writeFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+const require=createRequire(import.meta.url);
+if(process.versions.node.split('.')[0]!=='22')throw Error('Use Node 22.');
+const dir=path.resolve('work/release-002');await mkdir(dir,{recursive:true});
+await copyFile('firebase/company-firestore.rules',path.join(dir,'firestore.rules'));
+await copyFile('firebase/admin-firestore.indexes.json',path.join(dir,'firestore.indexes.json'));
+await writeFile(path.join(dir,'firebase.json'),JSON.stringify({firestore:{rules:'firestore.rules',indexes:'firestore.indexes.json'},emulators:{auth:{host:'127.0.0.1',port:19099},firestore:{host:'127.0.0.1',port:18080},ui:{enabled:false},singleProjectMode:false}}));
+const child=spawn(process.execPath,[require.resolve('firebase-tools/lib/bin/firebase.js'),'emulators:exec','--only','auth,firestore','--project','demo-lovelysiren-admin','--config',path.join(dir,'firebase.json'),'"'+process.execPath+'" "scripts/release-002-services.mjs"'],{stdio:'inherit',env:{...process.env,FUNCTIONS_EMULATOR:'true',PATH:path.dirname(process.execPath)+path.delimiter+process.env.PATH}});
+child.on('exit',code=>process.exit(code??1));
