@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {PRODUCTS,productById} from './admin-products.js';
+import {productRegistry,productById} from './admin-products.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 export class AdminError extends Error {constructor(status,code){super(code);this.status=status;this.code=code;}}
 const fail=(s,c)=>{throw new AdminError(s,c)};
@@ -48,18 +48,25 @@ export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.n
   });return {id};
  }
  async function transition(kind,input,token){
+  if(!['mail','release'].includes(kind))fail(400,'invalid-kind');
   fields(input,['id','action','confirmed','announce','data']);if(!idOk(input.id))fail(400,'invalid-id');
   const uid=await authorize(token,true,kind==='mail'?'mail':'releases'),collection=kind==='mail'?'adminMail':'adminReleases',ref=doc(collection,input.id);
   return db.runTransaction(async tx=>{
    const old=await tx.get(ref),v=old.data();if(!v)fail(404,'not-found');
    const action=input.action;
    if(action==='publish'||action==='schedule'){
+    if(kind==='release'&&action==='schedule')fail(400,'invalid-action');
     if(input.confirmed!==true)fail(400,'confirmation-required');
     if(v.status!=='draft')fail(409,'invalid-state');
     if(kind==='mail'){message(v.data);if(action==='schedule'&&v.data.publishAt<=clock())fail(400,'invalid-time');}
     else release(v.data);
     const status=kind==='mail'&&action==='schedule'?'scheduled':'published';
     const next={...v,status,publishedAt:kind==='mail'?Math.max(clock(),v.data.publishAt):clock(),updatedAt:clock()};
+    if(kind==='mail'){
+     const a=v.data.audience;
+     next.deliveryTargets=a.kind==='all'?['all']:a.kind==='account'?['account:'+a.accountId]:a.products.map(p=>'product:'+p);
+     next.syncAt=next.publishedAt;
+    }
     if(kind==='mail'&&action==='publish'){next.publishedAt=clock();next.status='published';}
     if(kind==='release'&&input.announce){
      const mailId='release-'+input.id,mailRef=doc('adminMail',mailId),existing=await tx.get(mailRef);
@@ -75,7 +82,7 @@ export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.n
    const transitions={cancel:['scheduled','draft'],recall:[v.status==='scheduled'?'scheduled':'published','recalled'],archive:[v.status==='published'?'published':'draft','archived'],withdraw:['published','withdrawn']};
    const tr=transitions[action];if(!tr||v.status!==tr[0]||(kind==='mail'&&action==='withdraw')||(kind==='release'&&action!=='withdraw'))fail(409,'invalid-state');
    if(action!=='archive'&&input.confirmed!==true)fail(400,'confirmation-required');
-   tx.set(ref,{...v,status:tr[1],updatedAt:clock()});audit(tx,uid,action,kind,input.id);return {status:tr[1]};
+   tx.set(ref,{...v,status:tr[1],updatedAt:clock(),...(kind==='mail'&&v.deliveryTargets?{syncAt:clock()}: {})});audit(tx,uid,action,kind,input.id);return {status:tr[1]};
   });
  }
  async function list(kind,token,after){
@@ -84,5 +91,5 @@ export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.n
   if(after){if(!Number.isFinite(after.at)||!idOk(after.id))fail(400,'invalid-cursor');q=q.startAfter(after.at,after.id);}
   const snap=await q.get(),items=snap.docs.slice(0,50).map(d=>({id:d.id,...d.data()}));return {items,next:snap.size>50?{at:items.at(-1).updatedAt,id:items.at(-1).id}:null};
  }
- return {authorize,save,transition,list,products:()=>PRODUCTS,categories};
+ return {authorize,save,transition,list,products:productRegistry,categories};
 }
