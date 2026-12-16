@@ -11,7 +11,7 @@ export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Dat
  const doc=(c,id)=>db.doc(c+'/'+id);
  async function authorize(token,sensitive=false){
   if(!enabled())fail(503,'not-ready');
-  let t;try{t=await auth.verifyIdToken(token,true)}catch{fail(401,'sign-in-required')}
+  let t;try{t=await auth.verifyIdToken(token,true);const u=await auth.getUser(t.uid);if(u.disabled||!u.emailVerified)fail(403,'not-authorized')}catch{fail(401,'sign-in-required')}
   if(t.aud!==projectId||!idOk(t.uid)||t.firebase?.tenant)fail(403,'not-authorized');
   const p=(await doc('adminPermissions',t.uid).get()).data(),now=clock();
   if(!p?.enabled||!Array.isArray(p.roles)||!p.roles.includes('administrator')||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=now||!Number.isFinite(t.auth_time)||t.auth_time*1000>now||now-t.auth_time*1000>8*3600000)fail(403,'admin-session-expired');
@@ -77,7 +77,7 @@ export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Dat
     if(['product','platform','version'].some(k=>data[k]!==v.data[k]))fail(409,'immutable-version-key');
     tx.create(doc('releaseRevisions',randomUUID()),{id:input.id,previous:v,at:clock(),uid});tx.set(ref,{...v,data,updatedAt:clock()});audit(tx,uid,action,kind,input.id);return {status:'published'};
    }
-   const transitions={cancel:['scheduled','draft'],recall:[v.status==='scheduled'?'scheduled':'published','recalled'],archive:['draft','archived'],withdraw:['published','withdrawn']};
+   const transitions={cancel:['scheduled','draft'],recall:[v.status==='scheduled'?'scheduled':'published','recalled'],archive:[v.status==='published'?'published':'draft','archived'],withdraw:['published','withdrawn']};
    const tr=transitions[action];if(!tr||v.status!==tr[0]||(kind==='mail'&&action==='withdraw')||(kind==='release'&&action!=='withdraw'))fail(409,'invalid-state');
    if(action!=='archive'&&input.confirmed!==true)fail(400,'confirmation-required');
    tx.set(ref,{...v,status:tr[1],updatedAt:clock()});audit(tx,uid,action,kind,input.id);return {status:tr[1]};
