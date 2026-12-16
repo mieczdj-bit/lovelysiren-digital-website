@@ -8,7 +8,7 @@ assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:18080');
 assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST,'127.0.0.1:19099');
 const projectId='demo-lovelysiren-admin',app=initializeApp({projectId}),db=getFirestore(app),auth=getAuth(app);
 const now=Date.now();
-for(const uid of ['admin','customer'])await auth.createUser({uid,email:uid+'@example.test',password:'synthetic-password-123'});
+for(const uid of ['admin','customer'])await auth.createUser({uid,email:uid+'@example.test',password:'synthetic-password-123',emailVerified:true});
 const login=async email=>(await (await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password:'synthetic-password-123',returnSecureToken:true})})).json()).idToken;
 const admin=await login('admin@example.test'),customer=await login('customer@example.test');
 await db.doc('adminPermissions/admin').set({enabled:true,roles:['administrator'],sessionExpiresAt:now+3600000});
