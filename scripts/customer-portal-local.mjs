@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {createGoogleBasicIdentity} from '../functions/src/google-basic-identity.js';
 import {createAccountContext} from '../functions/src/company-context.js';
 import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
+import {createAchievementSharing} from '../functions/src/achievement-sharing.js';
 import {createCompanyFeatures} from '../functions/src/company-features.js';
 import {createMembershipUpgrade} from '../functions/src/membership-upgrade.js';
 import {createCustomerPortal} from '../functions/src/customer-portal.js';
@@ -27,7 +28,7 @@ for(const sub of Object.values(users))await db.doc('basicIdentityTestSubjects/'+
 const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts);
 for(const uid of ['player','other'])await basic({birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'},uid);
 const context=createAccountContext(opts),lifecycle=createCompanyLifecycle({...opts,context}),features=createCompanyFeatures({...opts,context,authorizeService:async()=>{throw Error()}});
-const membership=createMembershipUpgrade(opts);
+const membership=createMembershipUpgrade(opts),sharing=createAchievementSharing({db,context,enabled:()=>true});
 const portal=createCustomerPortal({...opts,context});
 await features.claimStandard({avatarId:'test-pearl'},'player');await features.selectAvatar({avatarId:'test-pearl'},'player');await features.websiteVisit('player');
 const account=(await portal.account('player')).lovelySirenId;
@@ -49,7 +50,7 @@ http.createServer(async(req,res)=>{
  if(path==='/local/login'){res.setHeader('set-cookie','test_session=player; HttpOnly; SameSite=Strict; Path=/');return send(200,{ok:true});}
  if(path==='/local/logout'){res.setHeader('set-cookie','test_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});}
  if(!token)return send(401,{error:'sign-in-required'});
- const routes={'website-event':()=>features.websiteVisit(token,body.event,body.product),'features-page':()=>portal.featurePage(token,body.kind,body.after),'mail-action':()=>portal.mailAction(token,body.id,body.kind),'mail-bulk':()=>portal.mailBulk(token,body.ids,body.kind),account:()=>portal.account(token),mail:()=>portal.mailbox(token,body.after),releases:()=>portal.releases(body.product,body.after), 'mail-read':()=>portal.markRead(token,body.id),profile:()=>lifecycle.profile(body,token),'upgrade-prepare':()=>membership.prepare({accepted:body.accepted,termsVersion:'v1',privacyVersion:'v2'},token),'upgrade-complete':()=>membership.complete({grant:body.grant},token+':password'),select:()=>features.selectAvatar(body,token),standard:()=>features.claimStandard(body,token),redeem:()=>features.redeemAvatar(body,token),delete:()=>lifecycle.deleteAccount(body,token),resume:()=>lifecycle.resumeDeletion({operationId:body.operationId,secret:body.secret})};
+ const routes={'share-achievement':()=>sharing.create(token,body.key),'website-event':()=>features.websiteVisit(token,body.event,body.product),'features-page':()=>portal.featurePage(token,body.kind,body.after),'mail-action':()=>portal.mailAction(token,body.id,body.kind),'mail-page-action':()=>portal.mailPageAction(token,body.kind,body.after),'mail-bulk':()=>portal.mailBulk(token,body.ids,body.kind),account:()=>portal.account(token),mail:()=>portal.mailbox(token,body.after),releases:()=>portal.releases(body.product,body.after), 'mail-read':()=>portal.markRead(token,body.id),profile:()=>lifecycle.profile(body,token),'upgrade-prepare':()=>membership.prepare({accepted:body.accepted,termsVersion:'v1',privacyVersion:'v2'},token),'upgrade-complete':()=>membership.complete({grant:body.grant},token+':password'),select:()=>features.selectAvatar(body,token),standard:()=>features.claimStandard(body,token),redeem:()=>features.redeemAvatar(body,token),delete:()=>lifecycle.deleteAccount(body,token),resume:()=>lifecycle.resumeDeletion({operationId:body.operationId,secret:body.secret})};
  const action=routes[path.replace('/local/','')];if(!action)return send(404,{error:'not-found'});
  return send(200,await action());
  }catch(e){send(e.status||503,{error:e.code||'temporarily-unavailable'});}

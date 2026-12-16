@@ -1,3 +1,4 @@
+import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AdminError} from './admin-portal.js';
 import {productById,PRODUCTS} from './admin-products.js';
@@ -19,7 +20,7 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
    products=registry.filter(p=>p.active&&index[p.serviceId||p.id]).map(p=>p.id);
   }
   let record=null,purchases=[];
-  if(account){record=(await db.doc('lovelySirenIdentities/'+account).get()).data();const q=await db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',account).limit(501).get();if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());}
+  if(account){record=(await db.doc('lovelySirenIdentities/'+account).get()).data();assertEcosystemAccess(record,'mail');const q=await db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',account).limit(501).get();if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());}
   const targets=['all',...products.map(p=>'product:'+p),...(account?['account:'+account]:[])];
   // Firestore array-contains-any permits at most 30 values. Merge ordered
   // batches by document ID before applying the shared cursor.

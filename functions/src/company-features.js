@@ -1,3 +1,4 @@
+import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {productById} from './admin-products.js';
 import {WEBSITE_ACHIEVEMENTS,avatarById,achievementSnapshot} from './ecosystem-catalog.js';
 import {createHash} from 'node:crypto';
@@ -15,15 +16,16 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
  return {
   async profile(token){const a=await authenticate(token);return firestore.runTransaction(async tx=>{
    await controlled(tx);const {record}=await read(tx,a);
+   assertEcosystemAccess(record,'avatars','profile');
    const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data()||{};
-   return {lovelySirenId:record.lovelySirenId,selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inv.owned||{})};
+   return {lovelySirenId:record.lovelySirenId,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inv.owned||{})};
   });},
   async selectAvatar(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
-   return firestore.runTransaction(async tx=>{await controlled(tx);const {record,ref}=await read(tx,a);const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data();
+   return firestore.runTransaction(async tx=>{await controlled(tx);const {record,ref}=await read(tx,a);assertEcosystemAccess(record,'avatars');const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data();
     if(!inv?.owned?.[input.avatarId]){const cfg=(await tx.get(doc('accountControls','features'))).data();const av=avatarById(input.avatarId,cfg.avatarCollections||[]);if(av?.kind!=='standard')fail(403,'avatar-not-owned');const ir=doc('companyAvatarInventory',record.lovelySirenId);tx.set(ir,{...(inv||{}),owned:{...(inv?.owned||{}),[input.avatarId]:{kind:'standard'}}});}tx.update(ref,{selectedAvatarId:input.avatarId});return {selectedAvatarId:input.avatarId};});
   },
   async claimStandard(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
-   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);const avatar=avatarById(input.avatarId,cfg.avatarCollections||[]);const idx=(await tx.get(doc('companyProductIndex',record.lovelySirenId))).data()||{}; if(avatar?.kind!=='standard'&&!(avatar?.kind==='game'&&(idx[avatar.product]||idx[avatar.product==='road-trip-arcade'?'rta':avatar.product]))&&!cfg.standardAvatars?.includes(input.avatarId))fail(403,'avatar-unavailable');
+   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);assertEcosystemAccess(record,'avatars');const avatar=avatarById(input.avatarId,cfg.avatarCollections||[]);const idx=(await tx.get(doc('companyProductIndex',record.lovelySirenId))).data()||{}; if(avatar?.kind!=='standard'&&!(avatar?.kind==='game'&&(idx[avatar.product]||idx[avatar.product==='road-trip-arcade'?'rta':avatar.product]))&&!cfg.standardAvatars?.includes(input.avatarId))fail(403,'avatar-unavailable');
     const ref=doc('companyAvatarInventory',record.lovelySirenId),inv=(await tx.get(ref)).data()||{owned:{}};inv.owned[input.avatarId]??={kind:'standard'};tx.set(ref,inv);return {owned:true};});
   },
   async redeemAvatar(){fail(403,'redemption-disabled');},
@@ -36,6 +38,7 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
    return firestore.runTransaction(async tx=>{
     const cfg=await controlled(tx),identity=(await tx.get(doc('lovelySirenIdentities',input.lovelySirenId))).data();
     if(identity?.state!=='active'||!['basic','full'].includes(identity.membership))fail(403,'account-unavailable');
+    assertEcosystemAccess(identity,input.kind==='stat'?'statistics':'achievements',...(input.kind==='achievement'?['pearls']:[]));
     if(!cfg.products?.includes(service.product))fail(403,'product-not-authorized');
     const owner=(await tx.get(doc('companyProductOwners',hash(service.product+':'+input.lovelySirenId)))).data();
     if(!owner)fail(403,'product-not-linked');
@@ -69,6 +72,7 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
    if(event==='game-page'&&(!key(product)||!productById(product)))fail(400,'invalid-product');
    const a=await authenticate(token);return firestore.runTransaction(async tx=>{
     await controlled(tx);const {record}=await read(tx,a),id=record.lovelySirenId;
+    assertEcosystemAccess(record,'achievements','pearls');
     const [aid,base]=Object.entries(WEBSITE_ACHIEVEMENTS).find(([,v])=>v.event===event);
     const cfg=(await tx.get(doc('accountControls','features'))).data();const d=cfg.achievements?.[aid]||base;if(!Number.isSafeInteger(d.points)||d.points<0||d.points>100000)fail(403,'achievement-unapproved');if(d.retired)fail(403,'achievement-retired');
     const ar=doc('companyAchievementRecords',hash(id+':'+aid)),tr=doc('companyRewardTransactions',hash(id+':award.'+hash(aid))),rr=doc('companyRewards',id);

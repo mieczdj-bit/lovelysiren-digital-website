@@ -28,3 +28,13 @@ Sources: https://firebase.google.com/docs/firestore/pricing and https://firebase
 ## Decisions
 
 Approve provisional achievement names, game-specific definitions and evidence rules, special edition catalog, retention periods and production activation separately. No Pearl redemption or promotions drawing is authorized.
+
+## Pass 026A
+
+The original company Pass 026 directive was not present in the supplied attachments or repository. The available RTA directive was used as integration context and the explicit 026A instructions define this implementation. No RTA source was changed.
+
+Run `node scripts/portal-023.cjs --026a` with Node 22 and Java. The test covers opaque sharing, product authorization, account restrictions, 105-message bulk processing, protected messages, consolidation review and deletion. The full Node suite passed 95/95. The 025 portal and admin suites and 6,000-record deletion test are also rerun for 026A.
+
+The controlled build accepts an optional approved `publicReadEndpoint` in its external configuration. Without it, the share page remains unavailable. The public endpoint and feature gates require separate authorization. No deployment or billing was performed.
+
+Final verification passed the 95 Node tests, 026A and 025 ecosystem emulators, portal and admin emulators, the 6,000-record deletion exercise, and the company 022A emulator. Browser history checks passed at 390, 768 and 1440 pixels. Historical fixtures were updated for mandatory active account records, the five-minute recent-authentication window and disabled avatar redemption.

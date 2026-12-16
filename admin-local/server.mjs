@@ -50,6 +50,8 @@ http.createServer(async(req,res)=>{
   if(url.pathname==='/public/mail')return send(200,await delivery.retrieve({product:'road-trip-arcade',after:body.after||0}));
   await portal.authorize(session);
   if(url.pathname==='/mail/preview')return send(200,await portal.preview(session,body.data));
+  if(url.pathname==='/account/restrict')return send(200,await catalog.restrict(session,body));
+  if(url.pathname==='/account/consolidation-plan')return send(200,await catalog.consolidationPlan(session,body));
   if(url.pathname==='/catalog/list')return send(200,await catalog.list(session));
   if(url.pathname==='/catalog/update')return send(200,await catalog.update(session,body));
   if(url.pathname==='/products')return send(200,{products:portal.products(),categories:portal.categories});

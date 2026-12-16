@@ -38,5 +38,38 @@ export function createEcosystemAdmin({db,authorize,clock=Date.now}){
    return {definition:next};
   });
  }
- return {list,update};
+ // Read-only reconciliation. Distinct identities are never merged on matching email.
+ async function consolidationPlan(token,input){
+  await authorize(token,true,'catalog');
+  if(!input||!/^lsid_[0-9a-f-]{36}$/.test(input.source||'')||!/^lsid_[0-9a-f-]{36}$/.test(input.target||'')||input.source===input.target)fail(400,'invalid-input');
+  return db.runTransaction(async tx=>{
+   const ids=[input.source,input.target],records=await tx.getAll(...ids.map(id=>db.doc('lovelySirenIdentities/'+id)));
+   if(records.some(r=>!r.exists||r.data().state!=='active'))fail(409,'account-unavailable');
+   const inventory=[],details=[];
+   for(const id of ids){
+    const [balance,avatars,achievements,ledger,claims]=await Promise.all([
+     tx.get(db.doc('companyRewards/'+id)),tx.get(db.doc('companyAvatarInventory/'+id)),
+     tx.get(db.collection('companyAchievementRecords').where('lsid','==',id).limit(501)),
+     tx.get(db.collection('companyRewardTransactions').where('lsid','==',id).limit(501)),
+     tx.get(db.collection('adminMailRead').where('account','==',id).limit(501))
+    ]);
+     details.push({achievements:new Map(achievements.docs.map(d=>[d.data().key,d.data()])),ledger:new Map(ledger.docs.map(d=>{const v=d.data();return [v.achievementId?'achievement:'+v.achievementId:v.messageId?'mail:'+v.messageId+':'+v.kind+':'+(v.avatarId||''):d.id,v]})),claims:new Map(claims.docs.filter(d=>d.data().claimed).map(d=>[d.data().id,d.data()])),avatars:new Set(Object.keys(avatars.data()?.owned||{}))});
+    inventory.push({id,balance:balance.data()?.available||0,lifetime:balance.data()?.lifetimeEarned||0,avatars:Object.keys(avatars.data()?.owned||{}).length,achievements:achievements.size,ledger:ledger.size,mailStates:claims.size,needsPagination:[achievements,ledger,claims].some(s=>s.size>500)});
+   }
+   const overlap=(field)=>[...details[0][field].keys()].filter(k=>details[1][field].has(k));
+   const sharedAchievements=overlap('achievements'),sharedMail=overlap('claims'),sharedLedger=overlap('ledger');
+   return {state:'manual-review-required',automaticMergeAllowed:false,inventory,overlap:{achievements:sharedAchievements.length,mail:sharedMail.length,ledger:sharedLedger.length,avatars:[...details[0].avatars].filter(k=>details[1].avatars.has(k)).length},conflicts:['identity-ownership','duplicate-achievements','ledger-reconciliation','avatar-selection','mail-claim-deduplication','purchase-ownership']};
+  });
+ }
+ async function restrict(token,input){
+  const uid=await authorize(token,true,'catalog');
+  if(!input||!/^lsid_[0-9a-f-]{36}$/.test(input.lovelySirenId||'')||input.confirmed!==true||!Array.isArray(input.blockedScopes)||input.blockedScopes.some(s=>!['achievements','pearls','mail','avatars','statistics','products','purchases','sharing','profile'].includes(s))||typeof input.reason!=='string'||!/^[-a-z0-9]{1,64}$/.test(input.reason))fail(400,'invalid-input');
+  return db.runTransaction(async tx=>{
+   const ref=db.doc('lovelySirenIdentities/'+input.lovelySirenId),snap=await tx.get(ref);
+   if(snap.data()?.state!=='active')fail(404,'not-found');
+   tx.update(ref,{restrictions:{blockedScopes:[...new Set(input.blockedScopes)],reason:input.reason,updatedAt:clock()}});
+   tx.create(db.doc('adminAudit/'+randomUUID()),{uid,action:'set-restrictions',resource:'account',id:input.lovelySirenId,at:clock()});return {updated:true};
+  });
+ }
+ return {list,update,restrict,consolidationPlan};
 }

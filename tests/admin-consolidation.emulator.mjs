@@ -16,7 +16,7 @@ await db.doc('adminPermissions/admin').set({enabled:true,roles:['administrator']
 const sessions=createAdminAuth({db,auth,projectId:'demo-lovelysiren-admin',enabled:()=>true,clock:()=>now});
 const portal=createAdminPortal({db,sessionAuth:sessions,enabled:()=>true,clock:()=>now});
 const account='lsid_00000000-0000-0000-0000-000000000001',other='lsid_00000000-0000-0000-0000-000000000002';
-await db.doc('lovelySirenIdentities/'+account).set({state:'active'});
+await db.doc('lovelySirenIdentities/'+other).set({state:'active'});
 await db.doc('lovelySirenIdentities/'+account).set({state:'active'});
 const delivery=createAdminDelivery({db,clock:()=>now,authorizeCustomer:async t=>t==='customer'?account:t==='other'?other:null});
 factor='totp';await assert.rejects(sessions.start('valid'));factor='phone';

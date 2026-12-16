@@ -1,3 +1,4 @@
+import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {createHash,randomBytes} from 'node:crypto';
 import {AccountError} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -12,6 +13,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    if('selectedAvatarId' in input&&(typeof input.selectedAvatarId!=='string'||!/^[-a-z0-9]{1,64}$/.test(input.selectedAvatarId)))fail(400,'invalid-input');
    return firestore.runTransaction(async tx=>{
     const {record,ref}=await read(tx,a);const update={};
+    assertEcosystemAccess(record,'profile');
     if('displayName' in input)update.displayName=input.displayName.trim();
     if('selectedAvatarId' in input){const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));if(!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
@@ -76,6 +78,11 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    const identityRef=firestore.doc('lovelySirenIdentities/'+current.lsid),identity=(await tx.get(identityRef)).data();
    if(identity?.state!=='closing')fail(409,'lifecycle-conflict');
    const stage=current.cleanupStage||0;
+   if(stage===collections.length){
+    const shares=await tx.get(firestore.collection('companyAchievementShares').where('lsid','==',current.lsid).limit(100));
+    for(const d of shares.docs){tx.delete(firestore.doc('publicAchievementShares/'+d.data().shareHash));tx.delete(firestore.doc('achievementShareOwners/'+d.data().shareHash));tx.delete(d.ref);}
+    if(shares.size) {tx.update(ref,{state:'deleting',updatedAt:clock(),removed:(current.removed||0)+shares.size});return {operationId:id,state:'deleting',secret};}
+   }
    if(stage<collections.length){
     const [collection,field]=collections[stage];
     const page=await tx.get(firestore.collection(collection).where(field,'==',field==='uid'?current.uid:current.lsid).limit(200));
@@ -84,6 +91,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     tx.update(ref,{state:'deleting',cleanupStage:page.size<200?stage+1:stage,updatedAt:clock(),removed:(current.removed||0)+page.size});
     return {operationId:id,state:'deleting',secret};
    }
+   const nameRef=firestore.doc('companyUsernames/'+companyUsername(identity).toLowerCase()),name=(await tx.get(nameRef)).data();
    const indexRef=firestore.doc('companyProductIndex/'+current.lsid),index=(await tx.get(indexRef)).data()||{};
    for(const [product,key] of Object.entries(index)){
     tx.delete(firestore.doc('productIdentityLinks/'+key));
@@ -92,6 +100,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    tx.delete(indexRef);
    for(const collection of ['companyProfiles','companyProgress','companyRewards','companyAvatarInventory','companyEventInbox','companyStatistics'])
     tx.delete(firestore.doc(collection+'/'+current.lsid));
+   if(name?.lsid===current.lsid)tx.delete(nameRef);
    tx.set(identityRef,{lovelySirenId:current.lsid,state:'deleted',deletedAt:clock()});
    tx.set(firestore.doc('googleSubjects/'+current.subjectKey),{state:'deleted',lovelySirenId:current.lsid});
    tx.set(firestore.doc('firebaseIdentities/'+current.uidKey),{state:'deleted',lovelySirenId:current.lsid});

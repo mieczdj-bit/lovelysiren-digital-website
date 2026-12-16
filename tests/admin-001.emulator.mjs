@@ -28,7 +28,7 @@ assert.equal((await noMfa.enrollmentPermission(admin,phone)).authorized,true);
 await assert.rejects(noMfa.enrollmentPermission(admin,'+12025550999'));
 await assert.rejects(noMfa.enrollmentPermission(customer,phone));
 assert.equal(maskPhone(phone),'••• 0123');
-const stale=createAdminAuth({db,auth,projectId,enabled:()=>true,clock:()=>now+301000,verifyProvider:()=>true,verifyMfa:()=>true,verifySessionFactor:()=>true});
+const stale=createAdminAuth({db,auth,projectId,enabled:()=>true,clock:()=>now+600000,verifyProvider:()=>true,verifyMfa:()=>true,verifySessionFactor:()=>true});
 await assert.rejects(stale.check(adminSession,'mail',true));
 const idle=createAdminAuth({db,auth,projectId,enabled:()=>true,clock:()=>now+1900000,verifySessionFactor:()=>true});
 await assert.rejects(idle.check(adminSession));

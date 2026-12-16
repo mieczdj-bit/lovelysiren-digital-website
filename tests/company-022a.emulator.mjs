@@ -31,11 +31,12 @@ try{
  const authorizeService=async token=>{if(token!=='trusted')throw Error('denied');return {product:'rta'};};
  const features=createCompanyFeatures({firestore:db,context,authorizeService,enabled:()=>true});
  const links=createProductLinking({firestore:db,context,authorizeService,enabled:()=>true});
- await assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'req1'},'user1'),e=>e.code==='insufficient-points');
+ await assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'req1'},'user1'),e=>e.code==='redemption-disabled');
  await assert.rejects(features.ingest({lovelySirenId:one.lovelySirenId,eventId:'e1',gameId:'hunt',kind:'achievement',achievementId:'fake'},'trusted'));
  const visits=await Promise.all(Array.from({length:4},()=>features.websiteVisit('user1')));assert.equal(visits.filter(x=>!x.duplicate).length,1);
  await features.claimStandard({avatarId:'test-standard'},'user1');await features.selectAvatar({avatarId:'test-standard'},'user1');
- const red=await Promise.all(Array.from({length:3},()=>features.redeemAvatar({avatarId:'test-premium',requestId:'redeem1'},'user1')));assert.ok(red.every(x=>x.available===10));
+ await Promise.all(Array.from({length:3},()=>assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'redeem1'},'user1'),e=>e.code==='redemption-disabled')));
+ assert.equal((await db.doc('companyRewards/'+one.lovelySirenId).get()).data().available,visits.find(x=>!x.duplicate).points??15);
  await assert.rejects(features.selectAvatar({avatarId:'test-premium'},'user2'),e=>e.code==='avatar-not-owned');
  const challenge=await links.challenge({product:'rta'},'user1');await links.complete({challenge:challenge.challenge,productUid:'rta-user1'},'trusted');
  const other=await links.challenge({product:'rta'},'user2');await assert.rejects(links.complete({challenge:other.challenge,productUid:'rta-user1'},'trusted'),e=>e.code==='ownership-conflict');

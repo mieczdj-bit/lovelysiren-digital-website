@@ -1,3 +1,4 @@
+import {createAchievementSharing} from './achievement-sharing.js';
 import {createGameEcosystem} from './game-ecosystem.js';
 import {createEcosystemAdmin} from './ecosystem-admin.js';
 import {initializeApp,getApps} from 'firebase-admin/app';
@@ -48,6 +49,7 @@ const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
 const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
+const sharing=createAchievementSharing({db:firestore,context,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
 const portal=createCustomerPortal({firestore,context,enabled:()=>process.env.COMPANY_PORTAL_ENABLED==='true'});
 const links=createProductLinking({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_LINKS_ENABLED==='true'});
 const lifecycleEnabled=()=>process.env.COMPANY_LIFECYCLE_ENABLED==='true';
@@ -94,18 +96,19 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   if(!/^Bearer [A-Za-z0-9_.-]{20,10000}$/.test(bearer))throw new AccountError(401,'sign-in-required');
   const lifecycleRoutes=['profile.read.v1','profile.update.v1','policy.accept.v1','account.delete.v1'];
   const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','achievement.website-visit.v1'];
-  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1','portal.mail-action.v1','portal.mail-bulk.v1'];
-  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes].includes(path))throw new AccountError(404,'not-found');
+  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1','portal.mail-action.v1','portal.mail-bulk.v1','portal.mail-page-action.v1'];
+  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes,'achievement.share.v1'].includes(path))throw new AccountError(404,'not-found');
   if(['membership.prepare.v1','membership.complete.v1'].includes(path)&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='identity.resolve.v1'&&!identityEnabled())throw new AccountError(503,'not-ready');
   if(path==='product.link.challenge.v1'&&process.env.COMPANY_LINKS_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(portalRoutes.includes(path)&&process.env.COMPANY_PORTAL_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(path==='achievement.share.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(path==='portal.features-page.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(lifecycleRoutes.includes(path)&&!lifecycleEnabled())throw new AccountError(503,'not-ready');
   if(featureRoutes.includes(path)&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   await throttle(bearer.slice(7));
   const token=bearer.slice(7);
-  const routes={'portal.account.v1':()=>portal.account(token),'portal.mail-action.v1':()=>portal.mailAction(token,req.body.id,req.body.kind),'portal.mail-bulk.v1':()=>portal.mailBulk(token,req.body.ids,req.body.kind),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token,req.body.event||'sign-in',req.body.product||null),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
+  const routes={'achievement.share.v1':()=>sharing.create(token,req.body.key),'portal.account.v1':()=>portal.account(token),'portal.mail-action.v1':()=>portal.mailAction(token,req.body.id,req.body.kind),'portal.mail-page-action.v1':()=>portal.mailPageAction(token,req.body.kind,req.body.after),'portal.mail-bulk.v1':()=>portal.mailBulk(token,req.body.ids,req.body.kind),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token,req.body.event||'sign-in',req.body.product||null),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
   const result=path==='portal.features-page.v1'?await portal.featurePage(token,req.body.kind,req.body.after):routes[path]?await routes[path]():path==='identity.basic.v1'?await basic(req.body,bearer.slice(7)):path==='identity.resolve.v1'?await resolve(bearer.slice(7)):path==='membership.prepare.v1'?await membership.prepare(req.body,bearer.slice(7)):await membership.complete(req.body,bearer.slice(7));
   return res.json({version:1,...result});
  }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
@@ -129,6 +132,8 @@ export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.CO
   const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__Host-admin_session='))?.slice('__Host-admin_session='.length)||'';
   if(path==='products') {await adminPortal.authorize(cookie,false,'products');return res.json({products:adminPortal.products(),categories:adminPortal.categories});}
   if(path==='mail/preview')return res.json(await adminPortal.preview(cookie,req.body.data));
+  if(path==='account/consolidation-plan')return res.json(await catalogAdmin.consolidationPlan(cookie,req.body));
+  if(path==='account/restrict')return res.json(await catalogAdmin.restrict(cookie,req.body));
   if(path==='catalog/list')return res.json(await catalogAdmin.list(cookie));
   if(path==='catalog/update')return res.json(await catalogAdmin.update(cookie,req.body));
   const [kind,action]=path.split('/');
@@ -157,10 +162,12 @@ export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMP
   const bucket=Math.floor(Date.now()/60000),key=digest((req.ip||'unknown')+':'+bucket);
   await firestore.runTransaction(async tx=>{const ref=firestore.doc('publicReadLimits/'+key),old=await tx.get(ref),count=old.data()?.count||0;if(count>=60)throw new AccountError(429,'rate-limited');tx.set(ref,{count:count+1,expiresAt:(bucket+2)*60000});});
   let result;
-  if(path==='releases.v1')result=await adminDelivery.releases(product,cursor);
+  if(path==='achievement-share.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(path==='achievement-share.v1')result=await sharing.read(String(req.query.share||''));
+  else if(path==='releases.v1')result=await adminDelivery.releases(product,cursor);
   else if(path==='announcements.v1')result=await adminDelivery.retrieve({product,after:cursor});
   else return res.status(404).json({error:'not-found'});
-  res.set('Cache-Control',path==='releases.v1'?'public, max-age=60, s-maxage=120':'public, max-age=15, s-maxage=30');
+  res.set('Cache-Control',path==='achievement-share.v1'?'no-store':path==='releases.v1'?'public, max-age=60, s-maxage=120':'public, max-age=15, s-maxage=30');
   return res.json(result);
  }catch(e){res.set('Cache-Control','no-store');return res.status(e.status||503).json({error:e.code||'temporarily-unavailable'});}
 });

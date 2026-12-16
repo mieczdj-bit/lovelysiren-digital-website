@@ -31,3 +31,13 @@ Keep guest play and existing product IDs. After authorized sign-in, resolve and 
 ## Compatibility
 
 Preserve v1 field meanings and immutable IDs. Add optional fields compatibly. Breaking changes require a new version and a migration window. No client may directly write company records.
+
+## 026A additions
+
+`ecosystem.game.v1` profile returns `companyUsername` (permanent), `displayName` (editable, defaults to username), and the existing canonical ID, selection, ownership and balance. Never use either name as ownership proof. Reject restricted scopes with 403 account-restricted and clear sensitive cached views.
+
+For complete mailbox processing, submit `operation: "bulk-page"`, `kind: "claim" | "delete" | "read"`, and optional `after`. Repeat with the returned `next` cursor until null. Inspect each result for errors or protected messages. Claim marks read, and deletion preserves unclaimed rewards. Retry failed entries under the same verified account. The website equivalent is `portal.mail-page-action.v1`.
+
+`achievement.share.v1` creates a public link for one authenticated earned achievement. The public `achievement-share.v1` read accepts only the opaque share token. It returns the achievement ID, title, description, origin, artwork and definition version. No account identifier is returned. Trusted game backends may request operation `share` with `achievementKey` for their own product after user action; the service verifies the linked account and earned record. Never put credentials in the link.
+
+The company owns account restriction decisions. Consolidation requires a separate approved ownership and reconciliation process. RTA must preserve its own IDs and cannot merge accounts by email or name.

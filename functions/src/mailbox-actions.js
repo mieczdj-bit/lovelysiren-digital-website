@@ -1,3 +1,4 @@
+import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AccountError} from './accounts.js';
 import {avatarById} from './ecosystem-catalog.js';
@@ -14,7 +15,7 @@ export function validateAttachments(items=[],extra=[]){
 export function createMailboxActions({db,context,clock=Date.now,enabled=()=>false}){
  const doc=(c,id)=>db.doc(c+'/'+id);
  async function authorized(tx,a,id,product){
-  const {record}=await context.read(tx,a),snap=await tx.get(doc('adminMail',id)),m=snap.data(),lsid=record.lovelySirenId,now=clock();
+  const {record}=await context.read(tx,a);assertEcosystemAccess(record,'mail');const snap=await tx.get(doc('adminMail',id)),m=snap.data(),lsid=record.lovelySirenId,now=clock();
   if(!m||!['published','scheduled'].includes(m.status)||m.publishedAt>now||!Number.isFinite(m.data.expiresAt)||m.data.expiresAt<=now)fail(404,'not-found');
   const aud=m.data.audience;let ok=aud.kind==='all'||aud.kind==='account'&&aud.accountId===lsid;
   if(aud.kind==='products'){const idx=(await tx.get(doc('companyProductIndex',lsid))).data()||{};ok=aud.products.some(p=>(!product||p===product)&&(idx[p]||idx[p==='road-trip-arcade'?'rta':p]));}
@@ -34,6 +35,7 @@ export function createMailboxActions({db,context,clock=Date.now,enabled=()=>fals
    if(kind==='read'){tx.set(stateRef,{...state,account:lsid,id,updatedAt:clock(),readAt:state.readAt||clock()});return {read:true};}
    if(kind==='claim'&&!rewards.length){tx.set(stateRef,{...state,account:lsid,id,updatedAt:clock(),readAt:state.readAt||clock()});return {read:true};}
    if(kind!=='claim')fail(400,'invalid-input');
+   const account=(await tx.get(doc('lovelySirenIdentities',lsid))).data();assertEcosystemAccess(account,'pearls','avatars');
    if(claimed)return {duplicate:true};
    const rr=doc('companyRewards',lsid),ir=doc('companyAvatarInventory',lsid),ledger=rewards.map((_,i)=>doc('companyRewardTransactions',digest(lsid+':mail:'+id+':'+i)));
    const catalog=(await tx.get(doc('accountControls','features'))).data()?.avatarCollections||[];

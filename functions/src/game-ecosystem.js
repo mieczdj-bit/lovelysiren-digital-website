@@ -1,3 +1,5 @@
+import {createAchievementSharing} from './achievement-sharing.js';
+import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {AccountError} from './accounts.js';
 import {createHash} from 'node:crypto';
 import {createMailboxActions} from './mailbox-actions.js';
@@ -10,13 +12,14 @@ export function createGameEcosystem({firestore,authorizeService,enabled=()=>fals
  async function handle(input,authorization){
   if(!enabled())fail(503,'not-ready');
   const service=await authorizeService(authorization);
-  if(!input||Object.keys(input).some(k=>!['lovelySirenId','operation','messageId','ids','kind','after'].includes(k))||!/^lsid_[0-9a-f-]{36}$/.test(input.lovelySirenId||''))fail(400,'invalid-input');
+  if(!input||Object.keys(input).some(k=>!['lovelySirenId','operation','messageId','ids','kind','after','achievementKey'].includes(k))||!/^lsid_[0-9a-f-]{36}$/.test(input.lovelySirenId||''))fail(400,'invalid-input');
   const id=input.lovelySirenId,product=PRODUCTS.find(p=>p.active&&p.serviceId===service.product)?.id;
   if(!product)fail(403,'product-not-authorized');
   async function verify(tx){
    const [i,o,c]=await tx.getAll(db.doc('lovelySirenIdentities/'+id),db.doc('companyProductOwners/'+hash(service.product+':'+id)),db.doc('accountControls/features'));
    if(i.data()?.state!=='active'||!['basic','full'].includes(i.data()?.membership)||!o.exists||c.data()?.enabled!==true||c.data()?.mode!=='controlled-test'||!c.data()?.products?.includes(service.product))fail(403,'account-unavailable');
-   return {record:i.data()};
+   const scopes=input.operation==='share'?['sharing','achievements']:input.operation==='profile'?['profile','avatars','pearls','achievements']:input.operation==='mail'?['mail']:input.kind==='claim'?['mail','pearls','avatars']:['mail'];
+   assertEcosystemAccess(i.data(),...scopes);return {record:i.data()};
   }
   await db.runTransaction(verify);
   const context={authenticate:async()=>id,read:async(tx,a)=>{if(a!==id)fail(403,'not-authorized');return verify(tx)}};
@@ -27,10 +30,21 @@ export function createGameEcosystem({firestore,authorizeService,enabled=()=>fals
    const [rs,iv]=await tx.getAll(db.doc('companyRewards/'+id),db.doc('companyAvatarInventory/'+id));
    const reward=rs.data()||{},inventory=iv.data()||{};
    const earned=await tx.get(db.collection('companyAchievementRecords').where('lsid','==',id).orderBy('completedAt','desc').limit(5));
-   return {version:1,lovelySirenId:id,selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inventory.owned||{}),balance:reward.available||0,
+   return {version:1,lovelySirenId:id,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inventory.owned||{}),balance:reward.available||0,
     achievements:earned.docs.map(d=>{const {lsid,...v}=d.data();return v})};
   });
-  if(input.operation==='mail')return delivery.retrieve({product,token:id,after:input.after});
+  if(input.operation==='share'){
+   if(typeof input.achievementKey!=='string'||!input.achievementKey.startsWith(service.product+'.'))fail(403,'not-authorized');
+   const sharing=createAchievementSharing({db,context:{read:async(tx,a)=>verify(tx)},enabled,clock});
+   return sharing.createAuthorized(id,input.achievementKey);
+  }
+  if(input.operation==='bulk-page'){
+   if(!['claim','delete','read'].includes(input.kind))fail(400,'invalid-input');
+   const page=await delivery.retrieve({product,token:id,after:input.after||undefined});
+   const result=await actions.bulk(id,page.messages.filter(m=>!m.removed).map(m=>m.id),input.kind,product);
+   return {...result,next:page.hasMore?page.cursor:null};
+  }
+  if(input.operation==='mail')return delivery.retrieve({product,token:id,after:input.after||undefined});
   if(input.operation==='action')return actions.action(id,input.messageId,input.kind,product);
   if(input.operation==='bulk')return actions.bulk(id,input.ids,input.kind,product);
   fail(400,'invalid-operation');

@@ -1,3 +1,4 @@
+import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {createMailboxActions} from './mailbox-actions.js';
 import {AVATARS} from './ecosystem-catalog.js';
 import {AccountError} from './accounts.js';
@@ -13,13 +14,14 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
  const actions=createMailboxActions({db:firestore,context,clock,enabled});
  const delivery=createAdminDelivery({db:firestore,clock,verifyWriteAccount:async(tx,token)=>(await read(tx,await authenticate(token))).record.lovelySirenId,authorizeCustomer:async token=>{
   const a=await authenticate(token);
-  return firestore.runTransaction(async tx=>(await read(tx,a)).record.lovelySirenId);
+  return firestore.runTransaction(async tx=>{const {record}=await read(tx,a);assertEcosystemAccess(record,'mail');return record.lovelySirenId;});
  }});
  async function account(token){
   if(!enabled())fail(503,'not-ready');
   const a=await authenticate(token);
   return firestore.runTransaction(async tx=>{
    const {record:r}=await read(tx,a),id=r.lovelySirenId;
+   assertEcosystemAccess(r,'profile');
    const [progress,rewards,inventory,index,features]=await tx.getAll(...[
     'companyProgress','companyRewards','companyAvatarInventory','companyProductIndex'
    ].map(c=>firestore.doc(c+'/'+id)),firestore.doc('accountControls/features'));
@@ -34,12 +36,12 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
    const stats=await tx.get(firestore.collection('companyStatisticRecords').where('lsid','==',id).limit(501));
    if(stats.size>500)fail(409,'capacity-review-required');
    const count=await tx.get(firestore.collection('companyAchievementRecords').where('lsid','==',id).count());
-   return {lovelySirenId:id,membership:r.membership,displayName:r.displayName||null,selectedAvatarId:r.selectedAvatarId||null,
-    products,purchases:purchases.docs.map(d=>{const v=d.data();return {product:v.product,sku:v.sku,state:v.state,revision:v.revision}}),
-    achievements:allowedDefinitions,achievementTotal:count.data().count,statistics:Object.fromEntries(stats.docs.map(d=>[d.data().key,d.data().value])),balance:rw.available||0,lifetimeEarned:rw.lifetimeEarned||0,
-    transactions:Object.entries(rw.transactions||{}).map(([id,t])=>({id,...t})).sort((a,b)=>b.at-a.at),
-    ownedAvatars:Object.entries(inv.owned||{}).map(([id,v])=>({id,...v})),
-    catalog:{avatars:[...AVATARS,...(cfg.avatarCollections||[])].filter(v=>v.kind==='standard'||links[v.product]||inv.owned?.[v.id]),standard:AVATARS.filter(v=>v.kind==='standard').map(v=>v.id),premium:{}}};
+   return {lovelySirenId:id,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.restrictions?.blockedScopes?.includes('avatars')?null:r.selectedAvatarId||null,
+    products:r.restrictions?.blockedScopes?.includes('products')?[]:products,purchases:r.restrictions?.blockedScopes?.includes('purchases')?[]:purchases.docs.map(d=>{const v=d.data();return {product:v.product,sku:v.sku,state:v.state,revision:v.revision}}),
+    achievements:r.restrictions?.blockedScopes?.includes('achievements')?[]:allowedDefinitions,achievementTotal:r.restrictions?.blockedScopes?.includes('achievements')?0:count.data().count,statistics:r.restrictions?.blockedScopes?.includes('statistics')?{}:Object.fromEntries(stats.docs.map(d=>[d.data().key,d.data().value])),balance:r.restrictions?.blockedScopes?.includes('pearls')?null:rw.available||0,lifetimeEarned:r.restrictions?.blockedScopes?.includes('pearls')?null:rw.lifetimeEarned||0,
+    transactions:r.restrictions?.blockedScopes?.includes('pearls')?[]:Object.entries(rw.transactions||{}).map(([id,t])=>({id,...t})).sort((a,b)=>b.at-a.at),
+    ownedAvatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:Object.entries(inv.owned||{}).map(([id,v])=>({id,...v})),
+    catalog:{avatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:[...AVATARS,...(cfg.avatarCollections||[])].filter(v=>v.kind==='standard'||links[v.product]||inv.owned?.[v.id]),standard:AVATARS.filter(v=>v.kind==='standard').map(v=>v.id),premium:{}}};
   });
  }
  return {account,
@@ -49,7 +51,7 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
    if(!collections[kind]||after&&!/^[a-f0-9]{64}$/.test(after))fail(400,'invalid-input');
    const a=await authenticate(token);
    return firestore.runTransaction(async tx=>{
-    const {record}=await read(tx,a);let query=firestore.collection(collections[kind]).where('lsid','==',record.lovelySirenId).orderBy('__name__').limit(101);
+    const {record}=await read(tx,a);assertEcosystemAccess(record,kind==='transactions'?'pearls':kind);let query=firestore.collection(collections[kind]).where('lsid','==',record.lovelySirenId).orderBy('__name__').limit(101);
     if(after)query=query.startAfter(after);
     const snap=await tx.get(query),docs=snap.docs.slice(0,100);
     return {items:docs.map(d=>{const {lsid,...value}=d.data();return {id:d.id,...value}}),next:snap.size>100?docs.at(-1).id:null};
@@ -57,7 +59,13 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
   },
   async mailAction(token,id,kind){return actions.action(token,id,kind);},
   async mailBulk(token,ids,kind){return actions.bulk(token,ids,kind);},
-  async mailbox(token,after){if(!enabled()||!token)fail(403,'not-authorized');return delivery.retrieve({company:true,token,after});},
+  async mailPageAction(token,kind,after){
+   if(!enabled()||!['claim','delete','read'].includes(kind))fail(400,'invalid-input');
+   const page=await delivery.retrieve({company:true,token,after:after||undefined});
+   const result=await actions.bulk(token,page.messages.filter(m=>!m.removed).map(m=>m.id),kind);
+   return {...result,next:page.hasMore?page.cursor:null};
+  },
+  async mailbox(token,after){if(!enabled()||!token)fail(403,'not-authorized');return delivery.retrieve({company:true,token,after:after||undefined});},
   async markRead(token,id){if(!enabled()||!token)fail(403,'not-authorized');return actions.action(token,id,'read');},
   async readChanges(token,after){if(!enabled())fail(503,'not-ready');return delivery.readChanges(token,after);},
   async releases(product,after){if(!enabled())fail(503,'not-ready');return delivery.releases(product,after);}

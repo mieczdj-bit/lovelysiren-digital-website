@@ -1,3 +1,4 @@
+import {companyUsername} from './ecosystem-access.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {eligibleAdult,publishedPolicies,AccountError} from './accounts.js';
 
@@ -40,10 +41,11 @@ export function createGoogleBasicIdentity({firestore,auth,projectId,enabled=()=>
    const docs=publishedPolicies(config.policy,clock());
    if(input.accepted!==true||input.termsVersion!==docs.terms.version||input.privacyVersion!==docs.privacy.version||!eligibleAdult(input.birthDate,clock()))reject(403,'eligibility-required');
    const idRef=firestore.doc('lovelySirenIdentities/'+candidate);
-   const id=await tx.get(idRef);
-   if(id.exists)reject(409,'retry-later');
-   const createdAt=clock(),record={lovelySirenId:candidate,firebaseUid:token.uid,subjectKey,state:'active',membership:'basic',createdAt,ageCategory:'adult',policyAcceptance:{termsVersion:docs.terms.version,termsSha256:docs.terms.sha256,privacyVersion:docs.privacy.version,privacySha256:docs.privacy.sha256,acceptedAt:createdAt}};
-   tx.create(idRef,record);
+   const username=companyUsername({lovelySirenId:candidate}),nameRef=firestore.doc('companyUsernames/'+username.toLowerCase());
+   const [id,name]=await tx.getAll(idRef,nameRef);
+   if(id.exists||name.exists)reject(409,'retry-later');
+   const createdAt=clock(),record={lovelySirenId:candidate,firebaseUid:token.uid,subjectKey,state:'active',companyUsername:companyUsername({lovelySirenId:candidate}),membership:'basic',createdAt,ageCategory:'adult',policyAcceptance:{termsVersion:docs.terms.version,termsSha256:docs.terms.sha256,privacyVersion:docs.privacy.version,privacySha256:docs.privacy.sha256,acceptedAt:createdAt}};
+   tx.create(idRef,record);tx.create(nameRef,{lsid:candidate});
    tx.create(subjectRef,{firebaseUid:token.uid,lovelySirenId:candidate,state:'active'});
    tx.create(uidRef,{subjectKey,lovelySirenId:candidate,membership:'basic'});
    return {lovelySirenId:candidate,membership:'basic',created:true};
