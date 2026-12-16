@@ -1,19 +1,27 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {randomBytes} from 'node:crypto';
 const require=createRequire(new URL('../functions/package.json',import.meta.url));
 const {initializeApp}=require('firebase-admin/app'),{getAuth}=require('firebase-admin/auth'),{getFirestore}=require('firebase-admin/firestore');
 import {createAdminPortal,AdminError} from '../functions/src/admin-portal.js';
+import {createAdminAuth} from '../functions/src/admin-auth.js';
 import {createAdminDelivery} from '../functions/src/admin-delivery.js';
-import {createAccountContext} from '../functions/src/company-context.js';
 const projectId='demo-lovelysiren-admin';
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:18080'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:19099')throw Error('Isolated emulators required');
 const app=initializeApp({projectId}),db=getFirestore(app),auth=getAuth(app);
-try{await auth.createUser({uid:'synthetic-admin',email:'admin@example.test',password:'local-test-password-123',emailVerified:true});}catch(e){if(e.code!=='auth/uid-already-exists')throw e;}
+const syntheticPassword=randomBytes(32).toString('base64url');
+try{await auth.deleteUser('synthetic-admin')}catch(e){if(e.code!=='auth/user-not-found')throw e}
+await auth.createUser({uid:'synthetic-admin',email:'admin@example.test',password:syntheticPassword,emailVerified:true});
 await db.doc('adminPermissions/synthetic-admin').set({enabled:true,roles:['administrator'],sessionExpiresAt:Date.now()+8*3600000});
-const portal=createAdminPortal({db,auth,projectId,enabled:()=>true});
+// The emulator does not support Google MFA. This explicit local-only verifier
+// simulates both verified factors; the shared default requires real Google + MFA claims.
+const sessionAuth=createAdminAuth({db,auth,projectId,enabled:()=>true,
+ verifyProvider:t=>t.firebase?.sign_in_provider==='password'&&t.uid==='synthetic-admin',
+ verifyMfa:t=>t.uid==='synthetic-admin'&&t.firebase?.sign_in_provider==='password'});
+const portal=createAdminPortal({db,sessionAuth,enabled:()=>true});
 const delivery=createAdminDelivery({db,authorizeCustomer:async token=>{throw new AdminError(403,'customer-contract-not-configured')}});
-const files={'/':'index.html','/portal.js':'portal.js','/portal.css':'portal.css'};
+const files={'/':'index.html','/admin/':'index.html','/admin':'index.html','/portal.js':'portal.js','/portal.css':'portal.css','/login.js':'login.js','/google-auth.js':'google-auth.js'};
 const mime={html:'text/html',js:'text/javascript',css:'text/css'};
 http.createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(data));};
@@ -24,18 +32,26 @@ http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>20000)return send(413,{error:'too-large'});}
   const body=JSON.parse(raw||'{}'),token=(req.headers.authorization||'').replace(/^Bearer /,'');
   if(url.pathname==='/login'){
-   const response=await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:'local-test-password-123',returnSecureToken:true})});
-   const result=await response.json();return send(response.ok?200:503,response.ok?{token:result.idToken}:{error:'login-failed'});
+   const response=await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:syntheticPassword,returnSecureToken:true})});
+   const result=await response.json();if(!response.ok)return send(503,{error:'login-failed'});
+   const session=await sessionAuth.start(result.idToken);
+   res.setHeader('Set-Cookie','admin_session='+session.secret+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600');
+   return send(200,{expiresAt:session.expiresAt});
   }
+  const session=(req.headers.cookie||'').split('; ').find(v=>v.startsWith('admin_session='))?.slice('admin_session='.length)||'';
+  if(url.pathname==='/logout'){
+   await sessionAuth.logout(session);res.setHeader('Set-Cookie','admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});
+  }
+  if(url.pathname==='/session-status'){await sessionAuth.check(session);return send(200,{active:true});}
   if(url.pathname==='/public/releases')return send(200,await delivery.releases('road-trip-arcade',body.after));
   if(url.pathname==='/public/mail')return send(200,await delivery.retrieve({product:'road-trip-arcade',after:body.after||0}));
-  await portal.authorize(token);
+  await portal.authorize(session);
   if(url.pathname==='/products')return send(200,{products:portal.products(),categories:portal.categories});
   const [_,kind,action]=url.pathname.split('/');
   if(!['mail','release'].includes(kind))return send(404,{error:'not-found'});
-  if(action==='list')return send(200,await portal.list(kind,token,body.after));
-  if(action==='save')return send(200,await portal.save(kind,body,token));
-  if(action==='transition')return send(200,await portal.transition(kind,body,token));
+  if(action==='list')return send(200,await portal.list(kind,session,body.after));
+  if(action==='save')return send(200,await portal.save(kind,body,session));
+  if(action==='transition')return send(200,await portal.transition(kind,body,session));
   return send(404,{error:'not-found'});
  }catch(e){send(e instanceof AdminError?e.status:400,{error:e instanceof AdminError?e.code:'invalid-request'});}
 }).listen(18767,'127.0.0.1',()=>console.log('Admin emulator preview http://127.0.0.1:18767/'));

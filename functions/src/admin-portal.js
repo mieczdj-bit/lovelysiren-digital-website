@@ -7,16 +7,11 @@ const categories=['General Announcement','Game Update','New Game Release','Speci
 const idOk=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(s);
 const text=(s,max)=>typeof s==='string'&&s.trim().length>0&&s.length<=max&&!/[<>\x00-\x08]/.test(s);
 const fields=(o,allowed)=>{if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!allowed.includes(k)))fail(400,'invalid-input')};
-export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Date.now}){
+export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.now}){
  const doc=(c,id)=>db.doc(c+'/'+id);
- async function authorize(token,sensitive=false){
-  if(!enabled())fail(503,'not-ready');
-  let t;try{t=await auth.verifyIdToken(token,true);const u=await auth.getUser(t.uid);if(u.disabled||!u.emailVerified)fail(403,'not-authorized')}catch{fail(401,'sign-in-required')}
-  if(t.aud!==projectId||!idOk(t.uid)||t.firebase?.tenant)fail(403,'not-authorized');
-  const p=(await doc('adminPermissions',t.uid).get()).data(),now=clock();
-  if(!p?.enabled||!Array.isArray(p.roles)||!p.roles.includes('administrator')||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=now||!Number.isFinite(t.auth_time)||t.auth_time*1000>now||now-t.auth_time*1000>8*3600000)fail(403,'admin-session-expired');
-  if(sensitive&&now-t.auth_time*1000>300000)fail(401,'recent-login-required');
-  return t.uid;
+ async function authorize(token,sensitive=false,capability='portal'){
+  if(!enabled()||!sessionAuth)fail(503,'not-ready');
+  return sessionAuth.check(token,capability,sensitive);
  }
  function audit(tx,uid,action,resource,id){tx.create(doc('adminAudit',randomUUID()),{uid,action,resource,id,at:clock()});}
  function audience(a){
@@ -39,7 +34,7 @@ export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Dat
   return r;
  }
  async function save(kind,input,token){
-  const uid=await authorize(token);fields(input,['id','data']);const id=input.id||randomUUID();if(!idOk(id))fail(400,'invalid-id');
+  const uid=await authorize(token,false,kind==='mail'?'mail':'releases');fields(input,['id','data']);const id=input.id||randomUUID();if(!idOk(id))fail(400,'invalid-id');
   const data=kind==='mail'?message(input.data):release(input.data),collection=kind==='mail'?'adminMail':'adminReleases',ref=doc(collection,id);
   await db.runTransaction(async tx=>{
    const old=await tx.get(ref);if(old.exists&&old.data().status!=='draft')fail(409,'not-draft');
@@ -54,7 +49,7 @@ export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Dat
  }
  async function transition(kind,input,token){
   fields(input,['id','action','confirmed','announce','data']);if(!idOk(input.id))fail(400,'invalid-id');
-  const uid=await authorize(token,true),collection=kind==='mail'?'adminMail':'adminReleases',ref=doc(collection,input.id);
+  const uid=await authorize(token,true,kind==='mail'?'mail':'releases'),collection=kind==='mail'?'adminMail':'adminReleases',ref=doc(collection,input.id);
   return db.runTransaction(async tx=>{
    const old=await tx.get(ref),v=old.data();if(!v)fail(404,'not-found');
    const action=input.action;
@@ -84,7 +79,7 @@ export function createAdminPortal({db,auth,projectId,enabled=()=>false,clock=Dat
   });
  }
  async function list(kind,token,after){
-  await authorize(token);const collection=kind==='mail'?'adminMail':'adminReleases';
+  await authorize(token,false,kind==='mail'?'mail':'releases');const collection=kind==='mail'?'adminMail':'adminReleases';
   let q=db.collection(collection).orderBy('updatedAt','desc').orderBy('__name__','desc').limit(51);
   if(after){if(!Number.isFinite(after.at)||!idOk(after.id))fail(400,'invalid-cursor');q=q.startAfter(after.at,after.id);}
   const snap=await q.get(),items=snap.docs.slice(0,50).map(d=>({id:d.id,...d.data()}));return {items,next:snap.size>50?{at:items.at(-1).updatedAt,id:items.at(-1).id}:null};

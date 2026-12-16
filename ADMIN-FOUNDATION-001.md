@@ -19,3 +19,13 @@ The product page includes a local empty-state component. The component accepts p
 ## Activation prerequisites
 
 Review administrative roles and session revocation, restricted runtime IAM, Firestore indexes and retention, authenticated customer resolution, rate limiting and production hosting isolation. Add a separately authenticated production handler and validate integration before activation. No billing, resources or deployment were activated.
+
+## 001A administrator login
+
+The dedicated local entry is http://127.0.0.1:18767/admin/. The synthetic login is available only in the loopback emulator server and uses a randomly generated password. It simulates Google and MFA verification for the designated synthetic UID. No real Google sign-in or MFA enrollment was tested.
+
+The Google/TOTP browser adapter and build script are in admin-local/google-auth.js and scripts/build-admin-auth.cjs. The live configuration is disabled. The server-side admin-auth.js requires a verified Google token with a second-factor claim, an enabled server-managed role and an unexpired grant. Sessions use random secrets stored as hashes, expire after at most one hour, and are revoked on logout. Sensitive operations require authentication within five minutes. Permissions are checked on each request and disabled or revoked users are rejected. Session creation, logout and enrollment authorization are audited.
+
+The unexported admin-handler.js defines the HTTPS session exchange and enrollment-permission boundary. A production host must use the Secure, HttpOnly, SameSite=Strict host-only cookie, an exact origin allowlist, CSRF protection and restricted runtime IAM. The local HTTP cookie is an emulator-only exception. The shared company Firebase project must support the Google/TOTP MFA configuration before live activation. Firebase requires Identity Platform for TOTP MFA. The browser adapter supports enrollment for an already authorized administrator and displays the secret only in memory. Do not enable public registration or grant roles from email addresses.
+
+Live prerequisites include explicit authorization for the first administrator UID and role grant, independently reviewed provider and MFA configuration, approved admin hosting and backend routes, session cleanup and recovery procedures, and a real Google/MFA verification exercise. These operations remain disabled.
