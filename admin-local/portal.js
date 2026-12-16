@@ -1,9 +1,18 @@
-let token='',view='dashboard',editing=null,products=[],categories=[];
+import {configureGoogleLogin,adminConfig} from './login.js';
+let token='',view='dashboard',editing=null,products=[],categories=[],google, factor;
 const content=document.querySelector('#content'),status=document.querySelector('#status');
 async function api(path,body={}){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
 const run=fn=>async()=>{try{status.textContent='';await fn()}catch(e){status.textContent=e.message}};
-document.querySelector('#login').onclick=run(async()=>{token=(await api('/login')).token;const p=await api('/products');products=p.products;categories=p.categories;document.querySelector('#workspace').hidden=false;document.querySelector('#login').hidden=true;await show('dashboard')});
+async function enter(){const p=await api('/products');products=p.products;categories=p.categories;document.querySelector('#workspace').hidden=false;document.querySelector('#login-panel').hidden=true;document.querySelector('#logout').hidden=false;await show('dashboard')}
+document.querySelector('#login').onclick=run(async()=>{await api('/login');await enter()});
+if(adminConfig.enabled){document.querySelector('#login').hidden=true;document.querySelector('#google-login').hidden=false;document.querySelector('#setup-mfa').hidden=false}
+document.querySelector('#google-login').onclick=run(async()=>{google??=await configureGoogleLogin((path,{token})=>fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:'{}'}).then(async r=>{const v=await r.json();if(!r.ok)throw Error(v.error);return v}));const result=await google.signIn();if(result.mfaRequired){factor=result.factors.find(f=>f.factorId==='totp')?.uid;if(!factor)throw Error('A TOTP authenticator is required.');document.querySelector('#mfa-form').hidden=false;return}await enter()});
+document.querySelector('#mfa-form').onsubmit=e=>{e.preventDefault();void run(async()=>{await google.verify(factor,document.querySelector('#mfa-code').value);await enter()})()};
+document.querySelector('#logout').onclick=run(async()=>{await api('/logout');document.querySelector('#workspace').hidden=true;document.querySelector('#login-panel').hidden=false;document.querySelector('#logout').hidden=true;status.textContent='Signed out.'});
+document.querySelector('#setup-mfa').onclick=run(async()=>{google??=await configureGoogleLogin(async(path,{token})=>{const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:'{}'});const v=await r.json();if(!r.ok)throw Error(v.error);return v});const secret=await google.enroll();document.querySelector('#secret').textContent=secret;document.querySelector('#enrollment').hidden=false});
+document.querySelector('#enroll-form').onsubmit=e=>{e.preventDefault();void run(async()=>{await google.finishEnrollment(document.querySelector('#enroll-code').value);document.querySelector('#secret').textContent='';document.querySelector('#enroll-code').value='';document.querySelector('#enrollment').hidden=true;status.textContent='Authenticator enrolled. Sign in again to continue.'})()};
+void api('/session-status').then(()=>enter()).catch(()=>{});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=run(()=>show(b.dataset.view)));
 function field(form,label,name,value='',type='text',options){const l=el('label',label),n=el(options?'select':type==='textarea'?'textarea':'input');n.name=name;if(!options&&type!=='textarea')n.type=type;if(options)for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}n.value=value;l.append(n);form.append(l);return n}
 function button(parent,title,fn){const b=el('button',title);b.type='button';b.onclick=run(fn);parent.append(b)}
