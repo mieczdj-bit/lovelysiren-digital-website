@@ -56,7 +56,7 @@ test('Pass 018 staging generator packages the current source with unbound isolat
  assert.deepEqual(candidate.targets,{hosting:'unbound account-staging',database:'unbound account-staging'});
  assert.equal(candidate.functions.node,'22');assert.equal(candidate.functions.accountApiGate,'false');
  assert.equal(candidate.functions.serviceAccountExists,false);assert.equal(candidate.database.rtaDefaultDatabaseTarget,false);
- assert.deepEqual(candidate.functions.exports,['lovelysirenAccountsApi','lovelysirenBeforeUserCreated','lovelysirenBeforeUserSignedIn','lovelysirenIdentityApi']);
+ assert.deepEqual(candidate.functions.exports,['lovelysirenAccountsApi','lovelysirenBasicIdentityApi','lovelysirenBeforeUserCreated','lovelysirenBeforeUserSignedIn','lovelysirenIdentityApi']);
  assert.equal(config.functions[0].source,'functions-account');assert.equal(config.database[0].target,'account-staging');assert.equal(config.hosting[0].target,'account-staging');
  assert.equal(crypto.createHash('sha256').update(read(path.join(artifact,'functions-account/src/index.js'))).digest('hex'),crypto.createHash('sha256').update(read('functions/src/index.js')).digest('hex'));
  assert.match(env,/ACCOUNT_TEST_API_ENABLED=false/);assert.match(env,/IDENTITY_RESOLVER_ENABLED=false/);assert.match(env,/^ACCOUNT_DATABASE_URL=$/m);

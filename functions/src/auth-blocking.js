@@ -2,7 +2,9 @@ import { beforeUserCreated, beforeUserSignedIn } from 'firebase-functions/v2/ide
 import { HttpsError } from 'firebase-functions/v2/https';
 import { initializeApp } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
-import { assertAccountPasswordProvisioning, assertAccountPasswordSignIn } from './auth-blocking-policy.js';
+import { getFirestore } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
+import { assertAccountPasswordProvisioning, assertAccountPasswordSignIn, authProviderForEvent } from './auth-blocking-policy.js';
 import { resolveDeploymentConfig } from './deployment-config.js';
 
 const deployment = resolveDeploymentConfig();
@@ -34,14 +36,25 @@ async function readPasswordAuthorization(uid) {
 }
 
 export const lovelysirenBeforeUserCreated = beforeUserCreated(options, async event => {
-  const decision = assertAccountPasswordProvisioning(event);
+  let controlledGoogle=false;
+  const google=event?.data?.providerData?.find(p=>p.providerId==='google.com')?.uid;
+  if(process.env.BASIC_IDENTITY_ENABLED==='true'&&typeof google==='string'&&/^\d{5,128}$/.test(google)){
+    try{
+      const key=createHash('sha256').update('google.com:'+google).digest('hex');
+      const permit=await getFirestore(guardApp).doc('basicIdentityTestSubjects/'+key).get();
+      const control=await getFirestore(guardApp).doc('accountControls/basicIdentity').get();
+      const permission=permit.data();
+      controlledGoogle=permission?.enabled===true&&Number.isFinite(permission.expiresAt)&&permission.expiresAt>Date.now()&&control.data()?.enabled===true&&control.data()?.mode==='controlled-test';
+    }catch{throw new HttpsError('unavailable','Account authorization could not be verified.');}
+  }
+  const decision = assertAccountPasswordProvisioning(event,controlledGoogle);
   if (!decision.allowed) {
     throw new HttpsError('permission-denied', 'Use the approved invitation registration flow.');
   }
 });
 
 export const lovelysirenBeforeUserSignedIn = beforeUserSignedIn(options, async event => {
-  const authorization = await readPasswordAuthorization(event?.data?.uid);
+  const authorization = authProviderForEvent(event)==='password' ? await readPasswordAuthorization(event?.data?.uid) : null;
   const decision = assertAccountPasswordSignIn(event, authorization);
   if (!decision.allowed) {
     throw new HttpsError('permission-denied', 'This sign-in is not authorized for a LovelySiren Account.');

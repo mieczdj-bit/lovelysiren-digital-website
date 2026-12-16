@@ -6,7 +6,7 @@ export const accountConfig = Object.freeze({
   registrationEnabled: false,
   registrationMode: 'closed',
   googleEnabled: false,
-  firebase: { projectId: 'road-trip-arcade', authDomain: 'road-trip-arcade.firebaseapp.com' },
+  firebase: { projectId: 'lovelysirendigital-4efeb', authDomain: 'lovelysirendigital-4efeb.firebaseapp.com' },
   backendBaseUrl: null,
   allowedOrigins: [],
   emailContinueUrl: 'https://lovelysirendigital.com/account/verify-email.html',

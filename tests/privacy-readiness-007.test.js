@@ -113,7 +113,7 @@ test('static review bundle contains complete current-page navigation and its acc
 
 test('runtime contract targets Node 22 and module discovery includes the prepared auth guard exports', () => {
   assert.equal(json('functions/package.json').engines.node, '22');
-  const code = "const m=await import('./functions/src/index.js');const expected='lovelysirenAccountsApi,lovelysirenBeforeUserCreated,lovelysirenBeforeUserSignedIn,lovelysirenIdentityApi';if(Object.keys(m).sort().join(',')!==expected)throw Error('Unexpected exports: '+Object.keys(m).sort().join(','));console.log('Account functions and blocking guards load on '+process.version);";
+  const code = "const m=await import('./functions/src/index.js');const expected='lovelysirenAccountsApi,lovelysirenBasicIdentityApi,lovelysirenBeforeUserCreated,lovelysirenBeforeUserSignedIn,lovelysirenIdentityApi';if(Object.keys(m).sort().join(',')!==expected)throw Error('Unexpected exports: '+Object.keys(m).sort().join(','));console.log('Account functions and blocking guards load on '+process.version);";
   const result = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: root, encoding: 'utf8', env: { ...process.env, GCLOUD_PROJECT: 'demo-road-trip-arcade', GOOGLE_CLOUD_PROJECT: 'demo-road-trip-arcade', FUNCTIONS_EMULATOR: 'true', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:19099', FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:19000', ACCOUNT_TEST_API_ENABLED: 'false', IDENTITY_RESOLVER_ENABLED: 'false', IDENTITY_SERVICE_CALLERS: '[]' } });
   assert.ok(result.includes('Account functions and blocking guards load on '+process.version));
 });

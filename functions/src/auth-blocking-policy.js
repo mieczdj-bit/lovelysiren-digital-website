@@ -8,8 +8,9 @@ export function authProviderForEvent(event) {
   return typeof explicit === 'string' ? explicit : null;
 }
 
-export function assertAccountPasswordProvisioning(event) {
+export function assertAccountPasswordProvisioning(event, controlledGoogle = false) {
   const provider = authProviderForEvent(event);
+  if (provider === 'google.com' && controlledGoogle === true) return { allowed: true, provider, reason: 'controlled-google-test' };
   // All company-project end-user signup is closed. Invitation provisioning
   // uses the Admin SDK; RTA Google signup remains in RTA's separate project.
   return { allowed: false, provider, reason: 'company-provisioning-server-only' };

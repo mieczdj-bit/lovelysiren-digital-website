@@ -6,9 +6,9 @@ function build(){const spec=JSON.parse(fs.readFileSync(path.join(root,'staging/a
  for(const {file,source} of entries){const src=path.join(root,source);if(fs.realpathSync(src)!==src||!fs.statSync(src).isFile())throw Error('Public inputs must be ordinary files: '+source);const bytes=fs.readFileSync(src),out=path.join(publicDir,file);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,bytes);manifest.push({file,source,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});}
  // Account-only deployment discovery package: eliminate the private identity export entirely.
  const input=fs.readFileSync(path.join(root,'functions/src/index.js'),'utf8');
- const start=input.indexOf('let identityCallers;'),end=input.indexOf('const anonymous=',start);
+ const start=input.indexOf('// Separate endpoint keeps Basic Identity'),end=input.indexOf('const anonymous=',start);
  if(start<0||end<start)throw Error('Unexpected function entry layout; review extraction');
- let entry=(input.slice(0,start)+input.slice(end)).replace(/^import .* from '\.\/identity(?:-service-auth)?\.js';\r?\n/gm,'').replace(/^import '\.\/auth-blocking\.js';\r?\n/gm,'').replace(/^export \{[^}]+\} from '\.\/auth-blocking\.js';\r?\n/gm,'');
+ let entry=(input.slice(0,start)+input.slice(end)).replace(/^import .* from '\.\/identity(?:-service-auth)?\.js';\r?\n/gm,'').replace(/^import .* from 'firebase-admin\/firestore';\r?\n/gm,'').replace(/^import .* from '\.\/google-basic-identity\.js';\r?\n/gm,'').replace(/^import '\.\/auth-blocking\.js';\r?\n/gm,'').replace(/^export \{[^}]+\} from '\.\/auth-blocking\.js';\r?\n/gm,'');
  if(entry.includes('identity')||!entry.includes('export const lovelysirenAccountsApi='))throw Error('Account-only export isolation failed');
  // Candidate runtime identity only; this account does not yet exist and has no grants.
  const options="onRequest({region:'us-central1',serviceAccount:apiServiceAccount,minInstances:0,maxInstances:1";

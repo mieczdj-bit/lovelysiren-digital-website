@@ -1,6 +1,8 @@
 import {initializeApp,getApps} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getDatabase} from 'firebase-admin/database';
+import {getFirestore} from 'firebase-admin/firestore';
+import {createGoogleBasicIdentity} from './google-basic-identity.js';
 import {onRequest} from 'firebase-functions/v2/https';
 import {createAccountBackend,AccountError} from './accounts.js';
 import {LifecycleError} from './lifecycle.js';
@@ -13,6 +15,23 @@ const {projectId,local,databaseURL,apiServiceAccount}=resolveDeploymentConfig();
 const accountDatabaseServiceUid='lovelysiren-account-service';
 const app=getApps().find(candidate=>candidate.name==='[DEFAULT]')||initializeApp({projectId,databaseURL,databaseAuthVariableOverride:{uid:accountDatabaseServiceUid}});
 const auth=getAuth(app);const db=getDatabase(app);const backend=createAccountBackend({db,auth});
+// Separate endpoint keeps Basic Identity independent of the legacy membership routes.
+export const lovelysirenBasicIdentityApi=onRequest({region:'us-central1',serviceAccount:apiServiceAccount,minInstances:0,maxInstances:1,timeoutSeconds:30,memory:'256MiB'},async(req,res)=>{
+ res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
+ try{
+  if(process.env.BASIC_IDENTITY_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  const origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]'),origin=req.get('Origin');
+  if(!Array.isArray(origins)||!origins.includes(origin))throw new AccountError(403,'not-authorized');
+  res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Content-Type, Authorization');res.set('Access-Control-Allow-Methods','POST, OPTIONS');
+  if(req.method==='OPTIONS'){res.status(204).send('');return;}
+  if(req.method!=='POST'||req.path.replace(/^\/+|\/+$/g,'')!=='identity.basic.v1')throw new AccountError(404,'not-found');
+  const bearer=req.get('Authorization')||'';
+  if(!/^Bearer [A-Za-z0-9_.-]{20,10000}$/.test(bearer))throw new AccountError(401,'sign-in-required');
+  if(!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(400,'invalid-input');
+  const establish=createGoogleBasicIdentity({firestore:getFirestore(app),auth,projectId,enabled:()=>true});
+  res.status(200).json({version:1,...await establish(req.body,bearer.slice(7))});
+ }catch(error){const known=error instanceof AccountError;res.status(known?error.status:503).json({error:known?error.code:'temporarily-unavailable'});}
+});
 let identityCallers;try{identityCallers=JSON.parse(process.env.IDENTITY_SERVICE_CALLERS||'[]');}catch{identityCallers=[];}
 export const lovelysirenIdentityApi=onRequest({region:'us-central1',invoker:'private',serviceAccount:apiServiceAccount,minInstances:0,maxInstances:1,timeoutSeconds:30,memory:'256MiB'},createIdentityHandler({
  resolve:createIdentityResolver({db,auth,projectId}),

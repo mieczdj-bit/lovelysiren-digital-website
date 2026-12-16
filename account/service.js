@@ -27,7 +27,7 @@ export function createAccountService(config, dependencies = {}) {
     const local = config.emulators?.enabled && config.emulators?.origin === origin && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin||'') &&
       config.firebase?.projectId === 'demo-road-trip-arcade' && config.backendBaseUrl?.startsWith('http://127.0.0.1:19501/demo-road-trip-arcade/');
     if(config.emulators?.enabled&&!local)return false;
-    return config.enabled && (config.firebase?.projectId === 'road-trip-arcade' || local) && config.firebase.apiKey && config.firebase.appId &&
+    return config.enabled && (config.firebase?.projectId === 'lovelysirendigital-4efeb' || local) && config.firebase.apiKey && config.firebase.appId &&
       config.allowedOrigins.includes(origin) && (/^https:\/\//.test(config.backendBaseUrl || '') || local);
   }
   function registrationReady() {
