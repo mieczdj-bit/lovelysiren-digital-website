@@ -1,0 +1,5 @@
+{
+ "functions": [{"source":"functions","codebase":"lovelysiren-company-021c","ignore":["node_modules",".git",".env*","*.log"]}],
+ "firestore":{"rules":"firestore.rules"},
+ "emulators":{"auth":{"host":"127.0.0.1","port":19099},"firestore":{"host":"127.0.0.1","port":18080},"functions":{"host":"127.0.0.1","port":19501},"ui":{"enabled":false},"singleProjectMode":true}
+}

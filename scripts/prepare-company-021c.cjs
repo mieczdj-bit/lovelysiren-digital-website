@@ -1,0 +1,10 @@
+const fs=require('fs'),path=require('path');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'work/company-021c');
+fs.mkdirSync(path.join(out,'functions'),{recursive:true});
+fs.cpSync(path.join(root,'functions/src'),path.join(out,'functions/src'),{recursive:true});
+const pkg=JSON.parse(fs.readFileSync(path.join(root,'functions/package.json')));pkg.main='src/company-entry.js';
+fs.writeFileSync(path.join(out,'functions/package.json'),JSON.stringify(pkg,null,2)+'\n');
+fs.copyFileSync(path.join(root,'functions/package-lock.json'),path.join(out,'functions/package-lock.json'));
+fs.copyFileSync(path.join(root,'firebase/company-firestore.rules'),path.join(out,'firestore.rules'));
+fs.copyFileSync(path.join(root,'firebase/company-021c.template.json'),path.join(out,'firebase.json'));
+console.log('Prepared isolated company package in work/company-021c. No deployment performed.');

@@ -40,6 +40,7 @@ test('concurrent requests keep one canonical identity and preserve full membersh
  assert.equal([...data.keys()].filter(k=>k.startsWith('lovelySirenIdentities/')).length,1);
  const uid=[...data.keys()].find(k=>k.startsWith('firebaseIdentities/'));
  data.get(uid).membership='full';
+ const canonical=[...data.keys()].find(k=>k.startsWith('lovelySirenIdentities/'));data.get(canonical).membership='full';
  assert.equal((await establish({},'token')).membership,'full');
 });
 test('gate, provider, age, policy and ownership failures create no identity',async()=>{

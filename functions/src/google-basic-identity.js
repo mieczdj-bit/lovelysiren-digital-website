@@ -32,7 +32,9 @@ export function createGoogleBasicIdentity({firestore,auth,projectId,enabled=()=>
     const s=subject.data(),u=uid.data();
     if(!s||!u||s.firebaseUid!==token.uid||u.subjectKey!==subjectKey||s.lovelySirenId!==u.lovelySirenId||!idPattern.test(s.lovelySirenId||'')||s.state!=='active'||!['basic','full'].includes(u.membership))reject(409,'identity-conflict');
     const canonical=await tx.get(firestore.doc('lovelySirenIdentities/'+s.lovelySirenId));
-    if(!canonical.exists||canonical.data().state!=='active'||canonical.data().subjectKey!==subjectKey||canonical.data().firebaseUid!==token.uid)reject(409,'identity-conflict');
+    if(!canonical.exists||canonical.data().state!=='active'||canonical.data().subjectKey!==subjectKey||canonical.data().firebaseUid!==token.uid||canonical.data().membership!==u.membership||canonical.data().ageCategory!=='adult')reject(409,'identity-conflict');
+    const docs=publishedPolicies(config.policy,clock()),a=canonical.data().policyAcceptance;
+    if(!a||a.termsVersion!==docs.terms.version||a.privacyVersion!==docs.privacy.version||a.termsSha256!==docs.terms.sha256||a.privacySha256!==docs.privacy.sha256)reject(428,'consent-required');
     return {lovelySirenId:s.lovelySirenId,membership:u.membership||'basic',created:false};
    }
    const docs=publishedPolicies(config.policy,clock());
