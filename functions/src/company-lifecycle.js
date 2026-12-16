@@ -50,7 +50,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
   const ref=firestore.doc('companyDeletionOperations/'+id),op=(await ref.get()).data();
   if(!op||op.secretHash!==hash(secret))fail(403,'invalid-operation');
   if(op.state==='completed')return {operationId:id,state:'completed'};
-  try{await auth.deleteUser(op.uid);}catch(e){if(e.code!=='auth/user-not-found'){await ref.update({state:'partial'});return {operationId:id,state:'partial',secret};}}
+  try{await auth.deleteUser(op.uid);}catch(e){if(e.code!=='auth/user-not-found'){const state=await firestore.runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(!current||current.secretHash!==hash(secret))fail(403,'invalid-operation');if(current.state==='completed')return 'completed';tx.update(ref,{state:'partial'});return 'partial';});return state==='completed'?{operationId:id,state}:{operationId:id,state,secret};}}
   await firestore.runTransaction(async tx=>{
    const current=(await tx.get(ref)).data();if(!current||current.secretHash!==hash(secret))fail(403,'invalid-operation');
    const identityRef=firestore.doc('lovelySirenIdentities/'+current.lsid),identity=(await tx.get(identityRef)).data();

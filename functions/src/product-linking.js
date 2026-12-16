@@ -22,7 +22,7 @@ export function createProductLinking({firestore,context,authorizeService,enabled
    if(!input||Object.keys(input).some(k=>!['challenge','productUid'].includes(k))||!/^[-A-Za-z0-9_]{43}$/.test(input.challenge||'')||typeof input.productUid!=='string'||!/^[-A-Za-z0-9_]{1,128}$/.test(input.productUid))fail(400,'invalid-input');
    const challengeRef=firestore.doc('productLinkChallenges/'+hash(input.challenge)),productKey=hash(service.product+':'+input.productUid);
    return firestore.runTransaction(async tx=>{
-    const [ch,control,forward]=await tx.getAll(challengeRef,firestore.doc('accountControls/productLinks'),firestore.doc('productIdentityLinks/'+productKey)); 
+    const [ch,control,forward]=await tx.getAll(challengeRef,firestore.doc('accountControls/productLinks'),firestore.doc('productIdentityLinks/'+productKey));
     const c=ch.data(),cfg=control.data(),f=forward.data();
     if(!c||c.product!==service.product||c.expiresAt<=clock()||cfg?.enabled!==true||cfg.mode!=='controlled-test'||!cfg.products?.includes(service.product))fail(403,'invalid-challenge');
     const identity=(await tx.get(firestore.doc('lovelySirenIdentities/'+c.lsid))).data();
