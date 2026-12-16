@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGoogleBasicIdentity} from '../functions/src/google-basic-identity.js';
 import {assertAccountPasswordProvisioning} from '../functions/src/auth-blocking-policy.js';
+import {createHash} from 'node:crypto';
 
 const now=Date.parse('2026-12-16T12:00:00Z');
 const projectId='lovelysirendigital-4efeb';
@@ -14,6 +15,7 @@ const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',
 const input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
 function fixture(){
  const data=new Map([['accountControls/basicIdentity',{enabled:true,mode:'controlled-test',policy}]]);
+ data.set('basicIdentityTestSubjects/'+createHash('sha256').update('google.com:12345678901234567890').digest('hex'),{enabled:true,expiresAt:now+60000});
  let pending=Promise.resolve();
  const snap=key=>({exists:data.has(key),data:()=>data.get(key)});
  const firestore={doc:key=>key,runTransaction(fn){
@@ -51,7 +53,7 @@ test('gate, provider, age, policy and ownership failures create no identity',asy
  await assert.rejects(establish(input,'token'),e=>e.code==='google-verification-required');
  auth.verifyIdToken=async()=>({...token,firebase:{...token.firebase,identities:{'google.com':['999999']}}});
  await assert.rejects(establish(input,'token'),e=>e.code==='google-verification-required');
- assert.equal(data.size,1);
+ assert.equal(data.size,2);
 });
 test('client creation requires an explicit controlled Google permit',()=>{
  const event={eventType:'providers/cloud.auth/eventTypes/user.beforeCreate:google.com'};

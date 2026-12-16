@@ -19,13 +19,15 @@ export function createGoogleBasicIdentity({firestore,auth,projectId,enabled=()=>
   const subjectKey=digest('google.com:'+google),uidKey=digest(projectId+':'+token.uid);
   const subjectRef=firestore.doc('googleSubjects/'+subjectKey),uidRef=firestore.doc('firebaseIdentities/'+uidKey);
   const controlRef=firestore.doc('accountControls/basicIdentity');
+  const permitRef=firestore.doc('basicIdentityTestSubjects/'+subjectKey);
   // Generate once outside the transaction so retries use the same candidate.
   const candidate='lsid_'+uuid();
   if(!idPattern.test(candidate))reject(503,'identity-conflict');
   return firestore.runTransaction(async tx=>{
-   const [control,subject,uid]=await tx.getAll(controlRef,subjectRef,uidRef);
+   const [control,subject,uid,permit]=await tx.getAll(controlRef,subjectRef,uidRef,permitRef);
    const config=control.data();
    if(!config?.enabled||config.mode!=='controlled-test')reject(503,'not-ready');
+   if(permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=clock())reject(403,'not-authorized');
    if(subject.exists||uid.exists){
     const s=subject.data(),u=uid.data();
     if(!s||!u||s.firebaseUid!==token.uid||u.subjectKey!==subjectKey||s.lovelySirenId!==u.lovelySirenId||!idPattern.test(s.lovelySirenId||'')||s.state!=='active'||!['basic','full'].includes(u.membership))reject(409,'identity-conflict');
