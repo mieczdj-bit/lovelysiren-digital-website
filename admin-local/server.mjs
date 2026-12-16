@@ -18,7 +18,8 @@ await db.doc('adminPermissions/synthetic-admin').set({enabled:true,roles:['admin
 // simulates both verified factors; the shared default requires real Google + MFA claims.
 const sessionAuth=createAdminAuth({db,auth,projectId,enabled:()=>true,
  verifyProvider:t=>t.firebase?.sign_in_provider==='password'&&t.uid==='synthetic-admin',
- verifyMfa:t=>t.uid==='synthetic-admin'&&t.firebase?.sign_in_provider==='password'});
+ verifyMfa:t=>t.uid==='synthetic-admin'&&t.firebase?.sign_in_provider==='password',
+ verifySessionFactor:()=>true});
 const portal=createAdminPortal({db,sessionAuth,enabled:()=>true});
 const delivery=createAdminDelivery({db,authorizeCustomer:async token=>{throw new AdminError(403,'customer-contract-not-configured')}});
 const files={'/':'index.html','/admin/':'index.html','/admin':'index.html','/portal.js':'portal.js','/portal.css':'portal.css','/login.js':'login.js','/google-auth.js':'google-auth.js'};

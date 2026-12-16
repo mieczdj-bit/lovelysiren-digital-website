@@ -1,2 +1,2 @@
 export {initializeApp} from 'firebase/app';
-export {getAuth,GoogleAuthProvider,signInWithPopup,getMultiFactorResolver,multiFactor,TotpMultiFactorGenerator,TotpSecret,signOut} from 'firebase/auth';
+export {getAuth,GoogleAuthProvider,signInWithPopup,getMultiFactorResolver,multiFactor,PhoneAuthProvider,PhoneMultiFactorGenerator,RecaptchaVerifier,signOut} from 'firebase/auth';
