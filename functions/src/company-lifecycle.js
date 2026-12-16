@@ -58,6 +58,14 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    if(identity?.state!=='closing')fail(409,'lifecycle-conflict');
    const subjectRef=firestore.doc('googleSubjects/'+current.subjectKey),uidRef=firestore.doc('firebaseIdentities/'+current.uidKey);
    const indexRef=firestore.doc('companyProductIndex/'+current.lsid),index=(await tx.get(indexRef)).data()||{};
+   // Private admin mail and read state are personal account data. Read before
+   // writing so the entire bounded cleanup remains one atomic transaction.
+   const [privateMail,mailReads]=await Promise.all([
+    tx.get(firestore.collection('adminMail').where('data.audience.accountId','==',current.lsid).limit(151)),
+    tx.get(firestore.collection('adminMailRead').where('account','==',current.lsid).limit(151))
+   ]);
+   if(privateMail.size>150||mailReads.size>150)fail(409,'capacity-review-required');
+   for(const d of [...privateMail.docs,...mailReads.docs])tx.delete(d.ref);
    for(const [product,key] of Object.entries(index)){
     tx.delete(firestore.doc('productIdentityLinks/'+key));
     tx.delete(firestore.doc('companyProductOwners/'+hash(product+':'+current.lsid)));

@@ -4,7 +4,7 @@ import {productById} from './admin-products.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const accountOk=s=>typeof s==='string'&&/^lsid_[0-9a-f-]{36}$/.test(s);
 const fail=(status,code)=>{throw new AdminError(status,code)};
-export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()=>null}){
+export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()=>null,verifyWriteAccount}){
  const productCheck=p=>{if(!productById(p))fail(400,'invalid-product')};
  async function identity(token){if(!token)return null;const a=await authorizeCustomer(token);if(!accountOk(a))fail(403,'not-authorized');return a}
  const eligible=(a,product,account)=>a.kind==='all'||a.kind==='products'&&a.products.includes(product)||a.kind==='account'&&account===a.accountId;
@@ -37,7 +37,8 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   productCheck(product);const account=await identity(token);
   if(!account||!/^[-a-zA-Z0-9_]{1,128}$/.test(id))fail(403,'not-authorized');
   const ref=db.doc('adminMail/'+id);
-  await db.runTransaction(async tx=>{const m=(await tx.get(ref)).data();if(!m||!active(m,clock())||!eligible(m.data.audience,product,account))fail(404,'not-found');
+  await db.runTransaction(async tx=>{if(verifyWriteAccount&&await verifyWriteAccount(tx,token)!==account)fail(403,'not-authorized');
+   const m=(await tx.get(ref)).data();if(!m||!active(m,clock())||!eligible(m.data.audience,product,account))fail(404,'not-found');
    const read=db.doc('adminMailRead/'+hash(account+':'+id)),old=await tx.get(read);
    if(!old.exists)tx.create(read,{account,id,readAt:clock()});});
  }
