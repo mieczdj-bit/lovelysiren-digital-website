@@ -1,0 +1,6 @@
+{
+ "title":"LovelySiren identity reader",
+ "description":"Read Firebase user metadata and verify revoked sessions.",
+ "stage":"GA",
+ "includedPermissions":["firebaseauth.users.get"]
+}

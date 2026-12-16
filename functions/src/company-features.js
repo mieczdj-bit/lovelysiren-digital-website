@@ -28,11 +28,13 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
    return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a),cost=cfg.premiumAvatars?.[input.avatarId];
     if(!Number.isSafeInteger(cost)||cost<=0)fail(403,'avatar-unavailable');
     const invRef=doc('companyAvatarInventory',record.lovelySirenId),rewardRef=doc('companyRewards',record.lovelySirenId);
-    const [is,rs]=await tx.getAll(invRef,rewardRef),inv=is.data()||{owned:{}},r=rs.data()||empty(),prior=r.transactions[input.requestId];
+    const transactionRef=doc('companyRewardTransactions',hash(record.lovelySirenId+':'+input.requestId));
+    const [is,rs,ts]=await tx.getAll(invRef,rewardRef,transactionRef),inv=is.data()||{owned:{}},r=rs.data()||empty(),prior=ts.data()||r.transactions[input.requestId];
     if(prior){if(prior.kind!=='redeem'||prior.avatarId!==input.avatarId)fail(409,'request-conflict');return {available:r.available,owned:true};}
     if(inv.owned[input.avatarId])fail(409,'avatar-already-owned');
     if(!Number.isSafeInteger(r.available)||r.available<cost)fail(403,'insufficient-points');
-    bounded(r.transactions);r.available-=cost;r.transactions[input.requestId]={kind:'redeem',avatarId:input.avatarId,delta:-cost,at:clock()};
+    r.available-=cost;const entry={kind:'redeem',avatarId:input.avatarId,delta:-cost,at:clock(),lsid:record.lovelySirenId};
+    tx.create(transactionRef,entry);
     inv.owned[input.avatarId]={kind:'premium',transactionId:input.requestId};tx.set(rewardRef,r);tx.set(invRef,inv);return {available:r.available,owned:true};
    });
   },
@@ -49,22 +51,28 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     const owner=(await tx.get(doc('companyProductOwners',hash(service.product+':'+input.lovelySirenId)))).data();
     if(!owner)fail(403,'product-not-linked');
     const inboxRef=doc('companyEventInbox',input.lovelySirenId),progressRef=doc('companyProgress',input.lovelySirenId),rewardRef=doc('companyRewards',input.lovelySirenId);
-    const [is,ps,rs]=await tx.getAll(inboxRef,progressRef,rewardRef),inbox=is.data()||{},p=ps.data()||{stats:{},achievements:{}},r=rs.data()||empty();
+    const eventRef=doc('companyEventRecords',hash(input.lovelySirenId+':'+service.product+':'+input.eventId));
+    const recordKey=input.kind==='stat'?service.product+'.'+input.gameId+'.'+input.stat:service.product+'.'+input.achievementId;
+    const recordRef=doc(input.kind==='stat'?'companyStatisticRecords':'companyAchievementRecords',hash(input.lovelySirenId+':'+recordKey));
+    const [is,ps,rs,es,recordSnap]=await tx.getAll(inboxRef,progressRef,rewardRef,eventRef,recordRef),inbox=is.data()||{},p=ps.data()||{stats:{},achievements:{}},r=rs.data()||empty();
     const eventKey=hash(service.product+':'+input.eventId),fingerprint=hash(JSON.stringify([input.gameId,input.kind,input.achievementId||null,input.stat||null,input.value??null]));
-    if(inbox[eventKey]){if(inbox[eventKey]!==fingerprint)fail(409,'event-conflict');return {duplicate:true};}
-    bounded(inbox);
+    const priorEvent=es.data()?.fingerprint||inbox[eventKey];
+    if(priorEvent){if(priorEvent!==fingerprint)fail(409,'event-conflict');return {duplicate:true};}
+    const existing=recordSnap.data();
     if(input.kind==='stat'){
      if(!cfg.stats?.[service.product]?.[input.gameId]?.includes(input.stat))fail(403,'stat-unapproved');
-     const sk=service.product+'.'+input.gameId+'.'+input.stat;bounded(p.stats);const next=(p.stats[sk]||0)+input.value;if(!Number.isSafeInteger(next))fail(409,'stat-overflow');p.stats[sk]=next;
+     const next=(existing?.value??p.stats[recordKey]??0)+input.value;if(!Number.isSafeInteger(next))fail(409,'stat-overflow');
+     tx.set(recordRef,{lsid:input.lovelySirenId,key:recordKey,value:next});
     }else{
      const aid=service.product+'.'+input.achievementId,definition=cfg.achievements?.[aid];
      if(!definition||definition.gameId!==input.gameId||!Number.isSafeInteger(definition.points)||definition.points<0||definition.points>100000)fail(403,'achievement-unapproved');
-     if(!p.achievements[aid]){
-      bounded(p.achievements);p.achievements[aid]={completedAt:clock()};const tid='award.'+hash(aid);
-      if(!r.transactions[tid]){bounded(r.transactions);r.available+=definition.points;r.lifetimeEarned+=definition.points;r.transactions[tid]={kind:'award',achievementId:aid,delta:definition.points,at:clock()};}
+     const tid='award.'+hash(aid),awardRef=doc('companyRewardTransactions',hash(input.lovelySirenId+':'+tid)),award=(await tx.get(awardRef)).data();
+     if(!existing&&!p.achievements[aid]){
+      tx.create(recordRef,{lsid:input.lovelySirenId,key:aid,completedAt:clock()});
+      if(!award&&!r.transactions[tid]){r.available+=definition.points;r.lifetimeEarned+=definition.points;tx.create(awardRef,{lsid:input.lovelySirenId,kind:'award',achievementId:aid,delta:definition.points,at:clock()});}
      }
     }
-    inbox[eventKey]=fingerprint;tx.set(inboxRef,inbox);tx.set(progressRef,p);tx.set(rewardRef,r);return {duplicate:false};
+    tx.create(eventRef,{lsid:input.lovelySirenId,fingerprint});tx.set(rewardRef,r);return {duplicate:false};
    });
   },
   async websiteVisit(token){
@@ -73,9 +81,13 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     if(!definition||!Number.isSafeInteger(definition.points)||definition.points<0||definition.points>100000)fail(403,'achievement-unapproved');
     const pr=doc('companyProgress',record.lovelySirenId),rr=doc('companyRewards',record.lovelySirenId);
     const [ps,rs]=await tx.getAll(pr,rr),p=ps.data()||{stats:{},achievements:{}},r=rs.data()||empty(),aid='company.website-visit',tid='award.'+hash(aid);
-    if(p.achievements[aid])return {duplicate:true};
-    bounded(p.achievements);bounded(r.transactions);p.achievements[aid]={completedAt:clock()};r.available+=definition.points;r.lifetimeEarned+=definition.points;r.transactions[tid]={kind:'award',achievementId:aid,delta:definition.points,at:clock()};
-    tx.set(pr,p);tx.set(rr,r);return {duplicate:false};
+    const ar=doc('companyAchievementRecords',hash(record.lovelySirenId+':'+aid)),tr=doc('companyRewardTransactions',hash(record.lovelySirenId+':'+tid));
+    const [achievement,transaction]=await tx.getAll(ar,tr);
+    if(achievement.exists||p.achievements[aid]||transaction.exists||r.transactions[tid])return {duplicate:true};
+    r.available+=definition.points;r.lifetimeEarned+=definition.points;
+    tx.create(ar,{lsid:record.lovelySirenId,key:aid,completedAt:clock()});
+    tx.create(tr,{lsid:record.lovelySirenId,kind:'award',achievementId:aid,delta:definition.points,at:clock()});
+    tx.set(rr,r);return {duplicate:false};
    });
   }
  };

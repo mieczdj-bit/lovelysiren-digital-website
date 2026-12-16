@@ -45,6 +45,7 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
   portalMail:after=>call('portal.mail.v1',after?{after}:{}),
   portalMarkRead:id=>call('portal.mail-read.v1',{id}),
   portalReadChanges:after=>call('portal.read-changes.v1',after?{after}:{}),
+  portalFeaturePage:(kind,after)=>call('portal.features-page.v1',{kind,...(after?{after}:{})}),
   portalReleases:(product,after)=>call('portal.releases.v1',{product,...(after?{after}:{})}),
   signOut:()=>signOut(auth)
  };

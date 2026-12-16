@@ -8,6 +8,7 @@ import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
 import {createCompanyFeatures} from '../functions/src/company-features.js';
 import {createAdminAuth} from '../functions/src/admin-auth.js';
 import {createAdminPortal} from '../functions/src/admin-portal.js';
+import {createAdminDelivery} from '../functions/src/admin-delivery.js';
 const require=createRequire(new URL('../functions/package.json',import.meta.url));
 const {initializeApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore');
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:18080');
@@ -46,10 +47,25 @@ try{
  assert.equal((await portal.mailbox('two')).messages.length,0);
  assert.ok((await portal.mailbox('one')).messages.some(m=>m.id===id&&!m.removed));
  await portal.markRead('one',id);assert.ok((await portal.mailbox('one')).messages.find(m=>m.id===id).readAt);
+ await db.doc('companyProductIndex/'+one.lovelySirenId).set({rta:'synthetic'});
+ const productDraft=await admin.save('mail',{data:{...msg,audience:{kind:'products',products:['road-trip-arcade']}}},s.secret);
+ await admin.transition('mail',{id:productDraft.id,action:'publish',confirmed:true},s.secret);
+ const companyMessages=(await portal.mailbox('one')).messages;
+ assert.equal(companyMessages.filter(m=>m.id===productDraft.id).length,1);
+ assert.ok(!(await portal.mailbox('two')).messages.some(m=>m.id===productDraft.id));
+ await portal.markRead('one',productDraft.id);
+ const index=await db.doc('companyProductIndex/'+one.lovelySirenId).get();
+ await index.ref.set({...index.data(),second:'synthetic'});
+ const multi=await db.doc('adminMail/synthetic-multi').set({status:'published',publishedAt:now,syncAt:now,updatedAt:now,
+  deliveryTargets:['product:road-trip-arcade','product:second-game'],data:{...msg,audience:{kind:'products',products:['road-trip-arcade','second-game']}}});
+ const delivery=createAdminDelivery({db,clock:()=>now,registry:[{id:'road-trip-arcade',serviceId:'rta',active:true},{id:'second-game',serviceId:'second',active:true}],authorizeCustomer:async t=>t==='one'?one.lovelySirenId:two.lovelySirenId});
+ const combined=await delivery.retrieve({company:true,token:'one'});
+ assert.equal(combined.messages.filter(m=>m.id==='synthetic-multi').length,1);
  await admin.transition('mail',{id,action:'recall',confirmed:true},s.secret);
  assert.ok((await portal.mailbox('one')).messages.find(m=>m.id===id).removed);
  const op=await lifecycle.deleteAccount({confirm:true},'one');await assert.rejects(portal.account('one'));
- await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});assert.equal((await db.doc('adminMail/'+id).get()).exists,false);
+ let deletion;for(let i=0;i<20;i++){deletion=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(deletion.state==='completed')break;}
+ assert.equal(deletion.state,'completed');assert.equal((await db.doc('adminMail/'+id).get()).exists,false);
  assert.equal((await db.collection('adminMailRead').where('account','==',one.lovelySirenId).get()).size,0);
  assert.equal((await portal.account('two')).lovelySirenId,two.lovelySirenId);
  console.log('PASS: portal identity, isolation, concurrent rewards, avatar validation, mail recall and deletion');

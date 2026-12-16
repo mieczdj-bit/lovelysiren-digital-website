@@ -31,4 +31,14 @@ export function renderVersionHistory(root, entries = [], {loadPage, next = null}
   details.append(list);root.append(details);
 }
 const root=typeof document!=='undefined'&&document.querySelector('[data-version-history]');
-if(root)renderVersionHistory(root);
+if(root){
+ renderVersionHistory(root);
+ // A separately approved public endpoint can be configured per product.
+ const endpoint=root.dataset.historyEndpoint,product=root.dataset.product;
+ if(endpoint&&product){
+  const loadPage=async cursor=>{const url=new URL(endpoint,location.href);url.searchParams.set('product',product);
+   if(cursor)url.searchParams.set('cursor',JSON.stringify(cursor));
+   const response=await fetch(url,{credentials:'omit'});if(!response.ok)throw Error('History unavailable');return response.json();};
+  loadPage().then(page=>renderVersionHistory(root,page.items,{loadPage,next:page.next})).catch(()=>{});
+ }
+}

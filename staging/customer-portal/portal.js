@@ -42,8 +42,18 @@ async function show(section){
    });
    button(panel,'Complete verified upgrade',async()=>{if(!grant)throw Error('Link your password first.');await companyClient.completeMembership(grant,email.value,password.value);password.value='';grant=null;await refresh();await show(section);});
   });}
- if(section==='Security and Privacy'){panel.append(el('p','Manage sign-in and policy acceptance through the controlled account flow.'));button(panel,'Delete account',async()=>{if(!confirm('Permanently close this test account?'))return;const op=await call('delete',{confirm:true});const done=await call('resume',op);if(done.state!=='completed')throw Error('Deletion is pending');location.reload();});}
+ if(section==='Security and Privacy'){panel.append(el('p','Manage sign-in and policy acceptance through the controlled account flow.'));button(panel,'Delete account',async()=>{if(!confirm('Permanently close this account?'))return;const op=await call('delete',{confirm:true});
+  // Keep recovery authority on this device until the durable operation completes.
+  sessionStorage.setItem('pending-account-deletion',JSON.stringify(op));await finishDeletion(op);});}
 }
+async function finishDeletion(op){
+ for(let i=0;i<100;i++){const result=await call('resume',op);if(result.state==='completed'){sessionStorage.removeItem('pending-account-deletion');location.reload();return;}
+  if(result.state==='partial')throw Error('Deletion paused. Retry when the service is available.');
+ }
+ throw Error('Deletion is still processing. Resume to continue.');
+}
+const pending=sessionStorage.getItem('pending-account-deletion');
+if(pending){const resume=button(document.querySelector('#signin'),'Resume account deletion',()=>finishDeletion(JSON.parse(pending)));resume.hidden=false;}
 for(const s of sections)button(nav,s,()=>show(s));
 document.querySelector('#login').onclick=run(async()=>{await call('login');await refresh();document.querySelector('#signin').hidden=true;document.querySelector('#app').hidden=false;await show(sections[0]);});
 document.querySelector('#logout').onclick=run(async()=>{if(companyClient)await companyClient.signOut();else await call('logout');state=null;mail=[];document.querySelector('#app').hidden=true;document.querySelector('#signin').hidden=false;});

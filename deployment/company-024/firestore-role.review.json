@@ -1,0 +1,6 @@
+{
+ "title":"LovelySiren company Firestore runtime",
+ "description":"Review and verify scoped access and inherited permissions before granting.",
+ "stage":"GA",
+ "includedPermissions":["datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.databases.get"]
+}

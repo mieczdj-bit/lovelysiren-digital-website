@@ -32,7 +32,7 @@ export function createProductLinking({firestore,context,authorizeService,enabled
     if(identity?.state!=='active'||identity.firebaseUid!==c.uid)fail(403,'account-unavailable');
     if(f&&(f.lsid!==c.lsid||f.product!==service.product)||owner&&owner.productKey!==productKey||c.used&&c.productKey!==productKey)fail(409,'ownership-conflict');
     if(!f)tx.create(firestore.doc('productIdentityLinks/'+productKey),{lsid:c.lsid,product:service.product});
-    if(!owner)tx.create(ownerRef,{productKey});
+    if(!owner)tx.create(ownerRef,{productKey,lsid:c.lsid});
     if(!index[service.product]){index[service.product]=productKey;tx.set(indexRef,index);}
     if(!c.used)tx.update(challengeRef,{used:true,productKey});
     return {lovelySirenId:c.lsid,linked:true};

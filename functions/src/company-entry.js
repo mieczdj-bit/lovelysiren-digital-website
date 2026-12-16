@@ -15,6 +15,10 @@ import {createAccountContext} from './company-context.js';
 import {createCompanyLifecycle} from './company-lifecycle.js';
 import {createCompanyFeatures} from './company-features.js';
 import {createCustomerPortal} from './customer-portal.js';
+import {createAdminAuth} from './admin-auth.js';
+import {createAdminPortal} from './admin-portal.js';
+import {createAdminDelivery} from './admin-delivery.js';
+import {createAdminSessionHandler} from './admin-handler.js';
 import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
@@ -24,23 +28,31 @@ const project=process.env.LOVELYSIREN_FIREBASE_PROJECT_ID;
 if(!project||(!local&&project!=='lovelysirendigital-4efeb')||(local&&project!=='demo-lovelysiren-company')||(!local&&process.env.FIRESTORE_EMULATOR_HOST))throw Error('Explicit isolated company project required');
 const validAccount=email=>typeof email==='string'&&email.endsWith('@'+project+'.iam.gserviceaccount.com')&&/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(email.split('@')[0]);
 if(!local&&(!validAccount(process.env.ACCOUNT_API_SERVICE_ACCOUNT)||!validAccount(process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT)||process.env.ACCOUNT_API_SERVICE_ACCOUNT===process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT))throw Error('Separate restricted company runtime identities required');
+if(!local&&(!validAccount(process.env.COMPANY_ADMIN_SERVICE_ACCOUNT)||!validAccount(process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT)||
+ new Set([process.env.ACCOUNT_API_SERVICE_ACCOUNT,process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT,process.env.COMPANY_ADMIN_SERVICE_ACCOUNT,process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT]).size!==4))throw Error('Separate admin and public runtime identities required');
 const app=getApps()[0]||initializeApp({projectId:project});
 const firestore=getFirestore(app),auth=getAuth(app);
 const options={region:'us-central1',minInstances:0,maxInstances:1,timeoutSeconds:30,memory:'256MiB',...(process.env.ACCOUNT_API_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_API_SERVICE_ACCOUNT}:{})};
 const enabled=()=>process.env.BASIC_IDENTITY_ENABLED==='true';
+const identityEnabled=()=>process.env.COMPANY_IDENTITY_ENABLED==='true';
 const basic=createGoogleBasicIdentity({firestore,auth,projectId:project,enabled});
 const membership=createMembershipUpgrade({firestore,auth,projectId:project,enabled});
 let callers;try{callers=JSON.parse(process.env.IDENTITY_SERVICE_CALLERS||'[]');}catch{callers=[];}
 const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>process.env.PURCHASE_LINKS_ENABLED==='true'});
 const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>process.env.PURCHASE_LINKS_ENABLED==='true'});
-const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled});
-const context=createAccountContext({firestore,auth,projectId:project,enabled});
+const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled:identityEnabled});
+const context=createAccountContext({firestore,auth,projectId:project,enabled:identityEnabled});
 const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
 const portal=createCustomerPortal({firestore,context,enabled:()=>process.env.COMPANY_PORTAL_ENABLED==='true'});
 const links=createProductLinking({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_LINKS_ENABLED==='true'});
 const lifecycleEnabled=()=>process.env.COMPANY_LIFECYCLE_ENABLED==='true';
+const adminEnabled=()=>process.env.COMPANY_ADMIN_ENABLED==='true';
+const adminAuth=createAdminAuth({db:firestore,auth,projectId:project,enabled:adminEnabled});
+const adminPortal=createAdminPortal({db:firestore,sessionAuth:adminAuth,enabled:adminEnabled});
+const adminDelivery=createAdminDelivery({db:firestore});
+const adminSession=createAdminSessionHandler({sessionAuth:adminAuth,allowedOrigin:process.env.COMPANY_ADMIN_ORIGIN});
 const digest=s=>createHash('sha256').update(s).digest('hex');
 // A shared, transactional per-user limit protects authenticated endpoints across instances.
 async function throttle(bearer){
@@ -53,6 +65,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
  try{
   const path=req.path.replace(/^\/+|\/+$/g,'');
+  if(path==='identity.basic.v1'&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='account.delete-resume.v1'){
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
    return res.json(await lifecycle.resumeDeletion(req.body));
@@ -65,7 +78,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
    return res.json(await (path==='purchase.apply.v1'?purchases:restore)(req.body,req.get('Authorization')));
   }
-  if(!enabled())throw new AccountError(503,'not-ready');
+  if(!identityEnabled()&&!enabled())throw new AccountError(503,'not-ready');
   let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
   const origin=req.get('Origin');
   if(!Array.isArray(origins)||!origins.includes(origin))throw new AccountError(403,'not-authorized');
@@ -76,15 +89,19 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   if(!/^Bearer [A-Za-z0-9_.-]{20,10000}$/.test(bearer))throw new AccountError(401,'sign-in-required');
   const lifecycleRoutes=['profile.read.v1','profile.update.v1','policy.accept.v1','account.delete.v1'];
   const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','avatar.redeem.v1','achievement.website-visit.v1'];
-  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1'];
+  const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1'];
   if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes].includes(path))throw new AccountError(404,'not-found');
+  if(['membership.prepare.v1','membership.complete.v1'].includes(path)&&!enabled())throw new AccountError(503,'not-ready');
+  if(path==='identity.resolve.v1'&&!identityEnabled())throw new AccountError(503,'not-ready');
+  if(path==='product.link.challenge.v1'&&process.env.COMPANY_LINKS_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(portalRoutes.includes(path)&&process.env.COMPANY_PORTAL_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(path==='portal.features-page.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(lifecycleRoutes.includes(path)&&!lifecycleEnabled())throw new AccountError(503,'not-ready');
   if(featureRoutes.includes(path)&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   await throttle(bearer.slice(7));
   const token=bearer.slice(7);
   const routes={'portal.account.v1':()=>portal.account(token),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
-  const result=routes[path]?await routes[path]():path==='identity.basic.v1'?await basic(req.body,bearer.slice(7)):path==='identity.resolve.v1'?await resolve(bearer.slice(7)):path==='membership.prepare.v1'?await membership.prepare(req.body,bearer.slice(7)):await membership.complete(req.body,bearer.slice(7));
+  const result=path==='portal.features-page.v1'?await portal.featurePage(token,req.body.kind,req.body.after):routes[path]?await routes[path]():path==='identity.basic.v1'?await basic(req.body,bearer.slice(7)):path==='identity.resolve.v1'?await resolve(bearer.slice(7)):path==='membership.prepare.v1'?await membership.prepare(req.body,bearer.slice(7)):await membership.complete(req.body,bearer.slice(7));
   return res.json({version:1,...result});
  }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
 });
@@ -94,4 +111,48 @@ export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeou
  if(typeof subject!=='string'||!/^\d{5,128}$/.test(subject))throw new HttpsError('permission-denied','Enrollment unavailable.');
  let control,permit;try{[control,permit]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+digest('google.com:'+subject)));}catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
  if(control.data()?.enabled!==true||control.data()?.mode!=='controlled-test'||permit.data()?.enabled!==true||!Number.isFinite(permit.data()?.expiresAt)||permit.data().expiresAt<=Date.now())throw new HttpsError('permission-denied','Enrollment unavailable.');
+});
+
+// Separate handlers keep public reads, administration and customer activation independent.
+export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.COMPANY_ADMIN_SERVICE_ACCOUNT?{serviceAccount:process.env.COMPANY_ADMIN_SERVICE_ACCOUNT}:{})},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!adminEnabled()||!process.env.COMPANY_ADMIN_ORIGIN)return res.status(503).json({error:'not-ready'});
+ const path=req.path.replace(/^\/+|\/+$/g,'');
+ if(['session','mfa-permission','logout','auth-failed'].includes(path))return adminSession(req,res);
+ try{
+  if(req.method!=='POST'||req.get('Origin')!==process.env.COMPANY_ADMIN_ORIGIN||!req.is('application/json')||req.rawBody?.length>20000)throw Error();
+  const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__Host-admin_session='))?.slice('__Host-admin_session='.length)||'';
+  if(path==='products') {await adminPortal.authorize(cookie,false,'products');return res.json({products:adminPortal.products(),categories:adminPortal.categories});}
+  const [kind,action]=path.split('/');
+  if(!['mail','release'].includes(kind))throw Error();
+  if(action==='list')return res.json(await adminPortal.list(kind,cookie,req.body?.after));
+  if(action==='save')return res.json(await adminPortal.save(kind,req.body,cookie));
+  if(action==='transition')return res.json(await adminPortal.transition(kind,req.body,cookie));
+  return res.status(404).json({error:'not-found'});
+ }catch(e){return res.status(e.status||403).json({error:e.code||'not-authorized'});}
+});
+
+export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT?{serviceAccount:process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT}:{})},async(req,res)=>{
+ if(process.env.COMPANY_PUBLIC_READ_ENABLED!=='true')return res.status(503).json({error:'not-ready'});
+ try{
+  const origin=req.get('Origin');
+  if(origin){
+   const allowed=JSON.parse(process.env.COMPANY_PUBLIC_ORIGINS||'[]');
+   if(!Array.isArray(allowed)||!allowed.includes(origin))return res.status(403).json({error:'not-authorized'});
+   res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');
+  }
+  if(req.method!=='GET')return res.status(405).json({error:'method-not-allowed'});
+  const path=req.path.replace(/^\/+|\/+$/g,'');
+  const product=String(req.query.product||'');
+  let cursor;try{cursor=req.query.cursor?JSON.parse(String(req.query.cursor)):undefined;}catch{return res.status(400).json({error:'invalid-cursor'});}
+  // Shared bounded rate counter; edge protection is also required for public activation.
+  const bucket=Math.floor(Date.now()/60000),key=digest((req.ip||'unknown')+':'+bucket);
+  await firestore.runTransaction(async tx=>{const ref=firestore.doc('publicReadLimits/'+key),old=await tx.get(ref),count=old.data()?.count||0;if(count>=60)throw new AccountError(429,'rate-limited');tx.set(ref,{count:count+1,expiresAt:(bucket+2)*60000});});
+  let result;
+  if(path==='releases.v1')result=await adminDelivery.releases(product,cursor);
+  else if(path==='announcements.v1')result=await adminDelivery.retrieve({product,after:cursor});
+  else return res.status(404).json({error:'not-found'});
+  res.set('Cache-Control',path==='releases.v1'?'public, max-age=60, s-maxage=120':'public, max-age=15, s-maxage=30');
+  return res.json(result);
+ }catch(e){res.set('Cache-Control','no-store');return res.status(e.status||503).json({error:e.code||'temporarily-unavailable'});}
 });

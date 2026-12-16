@@ -1,0 +1,27 @@
+{
+ "projectId":"lovelysirendigital-4efeb",
+ "region":"us-central1",
+ "runtime":"nodejs22",
+ "database":"(default)",
+ "minInstances":0,
+ "maxInstances":1,
+ "serviceAccounts":{
+  "api":"REPLACE",
+  "authGuard":"REPLACE",
+  "admin":"REPLACE",
+  "publicRead":"REPLACE"
+ },
+ "adminOrigin":"REPLACE",
+ "customerOrigins":["REPLACE"],
+ "gates":{
+  "BASIC_IDENTITY_ENABLED":false,
+  "COMPANY_IDENTITY_ENABLED":false,
+  "COMPANY_LIFECYCLE_ENABLED":false,
+  "COMPANY_FEATURES_ENABLED":false,
+  "COMPANY_LINKS_ENABLED":false,
+  "PURCHASE_LINKS_ENABLED":false,
+  "COMPANY_PORTAL_ENABLED":false,
+  "COMPANY_ADMIN_ENABLED":false,
+  "COMPANY_PUBLIC_READ_ENABLED":false
+ }
+}

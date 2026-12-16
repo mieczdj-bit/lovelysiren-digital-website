@@ -38,6 +38,10 @@ export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.n
   const data=kind==='mail'?message(input.data):release(input.data),collection=kind==='mail'?'adminMail':'adminReleases',ref=doc(collection,id);
   await db.runTransaction(async tx=>{
    const old=await tx.get(ref);if(old.exists&&old.data().status!=='draft')fail(409,'not-draft');
+   if(kind==='mail'&&data.audience.kind==='account'){
+    const account=(await tx.get(doc('lovelySirenIdentities',data.audience.accountId))).data();
+    if(account?.state!=='active')fail(409,'account-unavailable');
+   }
    if(kind==='release'){
     const unique=doc('releaseKeys',hash([data.product,data.platform,data.version].join(':'))),u=await tx.get(unique);
     if(u.exists&&u.data().id!==id)fail(409,'duplicate-version');
@@ -64,6 +68,10 @@ export function createAdminPortal({db,sessionAuth,enabled=()=>false,clock=Date.n
     const next={...v,status,publishedAt:kind==='mail'?Math.max(clock(),v.data.publishAt):clock(),updatedAt:clock()};
     if(kind==='mail'){
      const a=v.data.audience;
+     if(a.kind==='account'){
+      const account=(await tx.get(doc('lovelySirenIdentities',a.accountId))).data();
+      if(account?.state!=='active')fail(409,'account-unavailable');
+     }
      next.deliveryTargets=a.kind==='all'?['all']:a.kind==='account'?['account:'+a.accountId]:a.products.map(p=>'product:'+p);
      next.syncAt=next.publishedAt;
     }

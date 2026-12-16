@@ -1,0 +1,6 @@
+{
+ "title":"LovelySiren account lifecycle",
+ "description":"Account API only, subject to approved deletion operations.",
+ "stage":"GA",
+ "includedPermissions":["firebaseauth.users.get","firebaseauth.users.delete"]
+}

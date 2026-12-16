@@ -50,7 +50,8 @@ try{
  const op=await lifecycle.deleteAccount({confirm:true},'user1');assert.equal(op.state,'fenced');
  await assert.rejects(features.websiteVisit('user1'),e=>e.code==='account-unavailable');
  await assert.rejects(lifecycle.resumeDeletion({operationId:op.operationId,secret:'x'.repeat(43)}),e=>e.code==='invalid-operation');
- assert.equal((await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret})).state,'completed');
+ let deletion;for(let i=0;i<20;i++){deletion=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(deletion.state==='completed')break;}
+ assert.equal(deletion.state,'completed');
  assert.equal((await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret})).state,'completed');
  assert.equal((await db.doc('companyRewards/'+one.lovelySirenId).get()).exists,false);
  assert.equal((await db.doc('lovelySirenIdentities/'+one.lovelySirenId).get()).data().state,'deleted');
