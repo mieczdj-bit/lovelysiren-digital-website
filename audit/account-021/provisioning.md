@@ -2,6 +2,16 @@
 
 ## Verified inventory
 
+The supplemental Firebase CLI inventory on 2026-12-16, using `lovelysirendigital@gmail.com`, lists all three projects as ACTIVE.
+
+| Project | Project ID | Project number | Purpose |
+| --- | --- | --- | --- |
+| LovelySirenDigital | `lovelysirendigital-4efeb` | `338166736333` | Company account infrastructure |
+| Road Trip Arcade | `road-trip-arcade` | `64562967612` | Existing RTA production |
+| Road Trip Arcade Staging | `road-trip-arcade-staging` | `195243506347` | Existing RTA staging |
+
+The list confirms project visibility through this login. IAM ownership roles were not inspected. Only the company project is a candidate for LSD account provisioning. Both RTA projects remain untouched.
+
 On 2026-12-16, the Firebase CLI authenticated as lovelysirendigital@gmail.com listed LovelySirenDigital, project lovelysirendigital-4efeb, number 338166736333, state ACTIVE. Its Hosting site identifier is lovelysirendigital-4efeb. The app list was empty and the RTDB instance list returned no instances. Firestore database listing returned 403 because the Firestore API is disabled. A read-only Cloud Billing API request returned billingEnabled=false and an empty billing account name, consistent with the Producer's Spark confirmation. No cloud settings were changed.
 
 ## Database decision
