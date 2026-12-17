@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {createMailboxActions} from './mailbox-actions.js';
 import {createAdminDelivery} from './admin-delivery.js';
 import {PRODUCTS} from './admin-products.js';
+import {serviceControlAllowed} from './service-control.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c)};
 export function createGameEcosystem({firestore,authorizeService,enabled=()=>false,clock=Date.now}){
@@ -17,7 +18,7 @@ export function createGameEcosystem({firestore,authorizeService,enabled=()=>fals
   if(!product)fail(403,'product-not-authorized');
   async function verify(tx){
    const [i,o,c]=await tx.getAll(db.doc('lovelySirenIdentities/'+id),db.doc('companyProductOwners/'+hash(service.product+':'+id)),db.doc('accountControls/features'));
-   if(i.data()?.state!=='active'||!['basic','full'].includes(i.data()?.membership)||!o.exists||c.data()?.enabled!==true||c.data()?.mode!=='controlled-test'||!c.data()?.products?.includes(service.product))fail(403,'account-unavailable');
+   if(i.data()?.state!=='active'||!['basic','full'].includes(i.data()?.membership)||!o.exists||!serviceControlAllowed(c.data(),clock())||!Array.isArray(c.data()?.products)||!c.data().products.includes(service.product))fail(403,'account-unavailable');
    const scopes=input.operation==='share'?['sharing','achievements']:input.operation==='profile'?['profile','avatars','pearls','achievements']:input.operation==='mail'?['mail']:input.kind==='claim'?['mail','pearls','avatars']:['mail'];
    assertEcosystemAccess(i.data(),...scopes);return {record:i.data()};
   }

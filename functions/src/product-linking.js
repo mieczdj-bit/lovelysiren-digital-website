@@ -1,6 +1,7 @@
 import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash,randomBytes} from 'node:crypto';
 import {AccountError} from './accounts.js';
+import {serviceControlAllowed} from './service-control.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
 export function createProductLinking({firestore,context,authorizeService,enabled=()=>false,clock=Date.now}){
@@ -12,7 +13,7 @@ export function createProductLinking({firestore,context,authorizeService,enabled
    const a=await authenticate(token);recent(a);const secret=randomBytes(32).toString('base64url');
    return firestore.runTransaction(async tx=>{
     const {record}=await read(tx,a);assertEcosystemAccess(record,'products');const control=(await tx.get(firestore.doc('accountControls/productLinks'))).data();
-    if(!enabled()||control?.enabled!==true||control.mode!=='controlled-test'||!control.products?.includes(input.product))fail(503,'not-ready');
+    if(!enabled()||!serviceControlAllowed(control,clock())||!Array.isArray(control.products)||!control.products.includes(input.product))fail(503,'not-ready');
     tx.create(firestore.doc('productLinkChallenges/'+hash(secret)),{lsid:record.lovelySirenId,uid:a.uid,product:input.product,expiresAt:clock()+300000});
     return {challenge:secret,expiresAt:clock()+300000};
    });
@@ -25,7 +26,7 @@ export function createProductLinking({firestore,context,authorizeService,enabled
    return firestore.runTransaction(async tx=>{
     const [ch,control,forward]=await tx.getAll(challengeRef,firestore.doc('accountControls/productLinks'),firestore.doc('productIdentityLinks/'+productKey));
     const c=ch.data(),cfg=control.data(),f=forward.data();
-    if(!c||c.product!==service.product||c.expiresAt<=clock()||cfg?.enabled!==true||cfg.mode!=='controlled-test'||!cfg.products?.includes(service.product))fail(403,'invalid-challenge');
+    if(!c||c.product!==service.product||c.expiresAt<=clock()||!serviceControlAllowed(cfg,clock())||!Array.isArray(cfg.products)||!cfg.products.includes(service.product))fail(403,'invalid-challenge');
     const identity=(await tx.get(firestore.doc('lovelySirenIdentities/'+c.lsid))).data();
     const ownerRef=firestore.doc('companyProductOwners/'+hash(service.product+':'+c.lsid)),owner=(await tx.get(ownerRef)).data();
     const indexRef=firestore.doc('companyProductIndex/'+c.lsid),index=(await tx.get(indexRef)).data()||{};

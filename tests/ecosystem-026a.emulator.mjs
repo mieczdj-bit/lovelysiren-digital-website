@@ -29,6 +29,11 @@ try{
  const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts),input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
  const [a,b]=await Promise.all([basic(input,'basic'),basic(input,'full')]);
  const context=createAccountContext(opts),features=createCompanyFeatures({...opts,context,authorizeService:async()=>({product:'rta'})}),portal=createCustomerPortal({...opts,context});
+ // Exercise the approved production control without enabling any live service.
+ await db.doc('accountControls/features').update({mode:'production-approved'});
+ await assert.rejects(features.profile('basic'),e=>e.code==='not-ready');
+ const approval={approved:true,reference:'synthetic-review-003',expiresAt:now+3600000};
+ await db.doc('accountControls/features').update({productionApproval:approval});
  // Simulate an upgraded identity while preserving the canonical ID.
  const identity=db.doc('lovelySirenIdentities/'+b.lovelySirenId);await identity.update({membership:'full'});
  await db.doc('firebaseIdentities/'+hash(projectId+':full')).update({membership:'full'});
@@ -113,7 +118,7 @@ try{
  const oldId=a.lovelySirenId,ref='verified_purchase_reference_001';
  const purchase=createPurchaseLinks({...opts,authorizeService:async()=>({product:'rta'})});
  const restore=createPurchaseRestore({...opts,authorizeService:async()=>({product:'rta'})});
- await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'controlled-test',products:{rta:['base']}});
+ await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'production-approved',productionApproval:approval,products:{rta:['base']}});
  // Seed retained evidence as it would exist before deletion.
  await db.doc('verifiedPurchaseLinks/'+hash('rta:'+ref)).set({product:'rta',sku:'base',lovelySirenId:oldId,state:'active',revision:1});
  subjects.returning=originalSubject;

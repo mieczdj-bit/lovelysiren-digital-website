@@ -1,6 +1,7 @@
 import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AccountError} from './accounts.js';
+import {serviceControlAllowed} from './service-control.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(status,code)=>{throw new AccountError(status,code);};
 const idPattern=/^lsid_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -15,7 +16,7 @@ export function createPurchaseLinks({firestore,authorizeService,enabled=()=>fals
   return firestore.runTransaction(async tx=>{
    const [control,identity,prior]=await tx.getAll(firestore.doc('accountControls/purchaseLinks'),firestore.doc('lovelySirenIdentities/'+input.lovelySirenId),ref);
    const config=control.data(),account=identity.data(),old=prior.data();
-   if(config?.enabled!==true||config.mode!=='controlled-test'||!Array.isArray(config.products?.[service.product])||!config.products[service.product].includes(input.sku))fail(503,'not-ready');
+   if(!serviceControlAllowed(config,clock())||!Array.isArray(config.products?.[service.product])||!config.products[service.product].includes(input.sku))fail(503,'not-ready');
    assertEcosystemAccess(account,'purchases');if(!account||account.state!=='active'||account.lovelySirenId!==input.lovelySirenId)fail(403,'account-unavailable');
    if(old){
     if(old.lovelySirenId!==input.lovelySirenId||old.sku!==input.sku||old.product!==service.product)fail(409,'ownership-conflict');

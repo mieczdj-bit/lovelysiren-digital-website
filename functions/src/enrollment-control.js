@@ -9,3 +9,11 @@ export function enrollmentMode(control,publicEnabled=process.env.COMPANY_PUBLIC_
 export function enrollmentPermit(mode,permit,now){
  return mode==='production-approved'||mode==='controlled-test'&&permit?.enabled===true&&Number.isFinite(permit.expiresAt)&&permit.expiresAt>now;
 }
+
+// Separate, expiring administrator bootstrap authorization. It grants an Auth
+// identity only, never an administrator role or company account.
+export function adminBootstrapAllowed(enabled,permit,now){
+ return enabled===true&&permit?.enabled===true&&permit.purpose==='admin-bootstrap'&&
+  Number.isSafeInteger(permit.expiresAt)&&permit.expiresAt>now&&
+  typeof permit.approvalReference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(permit.approvalReference);
+}

@@ -2,6 +2,7 @@ import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {productById} from './admin-products.js';
 import {WEBSITE_ACHIEVEMENTS,avatarById,achievementSnapshot} from './ecosystem-catalog.js';
 import {createHash} from 'node:crypto';
+import {serviceControlAllowed} from './service-control.js';
 import {AccountError} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
@@ -11,7 +12,7 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
  const {authenticate,read}=context;
  const doc=(c,id)=>firestore.doc(c+'/'+id);
  const empty=()=>({available:0,lifetimeEarned:0,awards:{},transactions:{}});
- async function controlled(tx){const c=(await tx.get(doc('accountControls','features'))).data();if(!enabled()||c?.enabled!==true||c.mode!=='controlled-test')fail(503,'not-ready');return c;}
+ async function controlled(tx){const c=(await tx.get(doc('accountControls','features'))).data();if(!enabled()||!serviceControlAllowed(c,clock()))fail(503,'not-ready');return c;}
  function bounded(obj){if(Object.keys(obj).length>=500)fail(409,'capacity-review-required');}
  return {
   async profile(token){const a=await authenticate(token);return firestore.runTransaction(async tx=>{

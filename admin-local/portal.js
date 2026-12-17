@@ -1,12 +1,12 @@
 import {configureGoogleLogin,adminConfig} from './login.js';
 let token='',view='dashboard',editing=null,products=[],categories=[],google;
 const content=document.querySelector('#content'),status=document.querySelector('#status');
-async function api(path,body={}){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function api(path,body={}){const r=await fetch((adminConfig.enabled?'/admin/api':'')+path,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
 const run=fn=>async()=>{try{status.textContent='';await fn()}catch(e){status.textContent=e.message||'Authentication failed.'}};
 const byId=id=>document.querySelector('#'+id);
 async function enter(){const p=await api('/products');products=p.products;categories=p.categories;byId('workspace').hidden=false;byId('login-panel').hidden=true;byId('logout').hidden=false;await show('dashboard')}
-async function getGoogle(){return google??=await configureGoogleLogin(async(path,{token,phoneNumber})=>{const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(phoneNumber?{phoneNumber}:{})});const v=await r.json();if(!r.ok)throw Error(v.error);return v})}
+async function getGoogle(){return google??=await configureGoogleLogin(async(path,{token,phoneNumber})=>{const target=adminConfig.enabled?'/admin/api/'+path.replace(/^\/admin\//,''):path;const r=await fetch(target,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(phoneNumber?{phoneNumber}:{})});const v=await r.json();if(!r.ok)throw Error(v.error);return v})}
 function sms(message){byId('phone-form').hidden=true;byId('sms-panel').hidden=false;byId('sms-destination').textContent=message;byId('mfa-form').hidden=true;byId('send-code').textContent='Send SMS code'}
 document.querySelector('#login').onclick=run(async()=>{await api('/login');await enter()});
 if(adminConfig.enabled){byId('login').hidden=true;byId('google-login').hidden=false;byId('setup-mfa').hidden=false}

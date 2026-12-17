@@ -25,9 +25,15 @@ import {createAdminSessionHandler} from './admin-handler.js';
 import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
-import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
+import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
+import {validateRuntimeActivation} from './release-configuration.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
+const activationValid=()=>local||validateRuntimeActivation(process.env).length===0;
+if(!local){
+ const errors=validateRuntimeActivation(process.env);
+ if(errors.length)throw Error('Unsafe company activation configuration: '+errors.join('; '));
+}
 const project=process.env.LOVELYSIREN_FIREBASE_PROJECT_ID;
 if(!project||(!local&&project!=='lovelysirendigital-4efeb')||(local&&project!=='demo-lovelysiren-company')||(!local&&process.env.FIRESTORE_EMULATOR_HOST))throw Error('Explicit isolated company project required');
 const validAccount=email=>typeof email==='string'&&email.endsWith('@'+project+'.iam.gserviceaccount.com')&&/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(email.split('@')[0]);
@@ -71,7 +77,8 @@ async function throttle(bearer){
 export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
  try{
-  const path=req.path.replace(/^\/+|\/+$/g,'');
+  if(!activationValid())throw new AccountError(503,'not-ready');
+  const path=req.path.replace(/^\/api\/company\//,'').replace(/^\/+|\/+$/g,'');
   if(path==='identity.basic.v1'&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='account.delete-resume.v1'){
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
@@ -115,22 +122,30 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
 });
 export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeoutSeconds:7,...(process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT}:{})},async event=>{
- if(!enabled()||authProviderForEvent(event)!=='google.com')throw new HttpsError('permission-denied','Enrollment unavailable.');
+ if(!activationValid()||(!enabled()&&!adminEnabled())||authProviderForEvent(event)!=='google.com')throw new HttpsError('permission-denied','Enrollment unavailable.');
  const subject=event?.data?.providerData?.find(p=>p.providerId==='google.com')?.uid;
  if(typeof subject!=='string'||!/^\d{5,128}$/.test(subject))throw new HttpsError('permission-denied','Enrollment unavailable.');
- let control,permit;try{[control,permit]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+digest('google.com:'+subject)));}catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
- if(!enrollmentPermit(enrollmentMode(control.data()),permit.data(),Date.now()))throw new HttpsError('permission-denied','Enrollment unavailable.');
+ let control,permit,adminPermit;try{[control,permit,adminPermit]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+digest('google.com:'+subject)),firestore.doc('adminBootstrapSubjects/'+digest('google.com:'+subject)));}catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
+ if(!(enabled()&&enrollmentPermit(enrollmentMode(control.data()),permit.data(),Date.now()))&&
+    !adminBootstrapAllowed(adminEnabled(),adminPermit.data(),Date.now()))throw new HttpsError('permission-denied','Enrollment unavailable.');
 });
 
 // Separate handlers keep public reads, administration and customer activation independent.
 export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.COMPANY_ADMIN_SERVICE_ACCOUNT?{serviceAccount:process.env.COMPANY_ADMIN_SERVICE_ACCOUNT}:{})},async(req,res)=>{
  res.set('Cache-Control','no-store');
- if(!adminEnabled()||!process.env.COMPANY_ADMIN_ORIGIN)return res.status(503).json({error:'not-ready'});
- const path=req.path.replace(/^\/+|\/+$/g,'');
+ if(!activationValid()||!adminEnabled()||!process.env.COMPANY_ADMIN_ORIGIN)return res.status(503).json({error:'not-ready'});
+ const path=req.path.replace(/^\/admin\/api\//,'').replace(/^\/+|\/+$/g,'');
+ if(path==='session-status'){
+  try{
+   if(req.method!=='POST'||req.get('Origin')!==process.env.COMPANY_ADMIN_ORIGIN||!req.is('application/json'))throw Error();
+   const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__session='))?.slice('__session='.length)||'';
+   await adminAuth.check(cookie);return res.json({active:true});
+  }catch{return res.status(401).json({error:'sign-in-required'});}
+ }
  if(['session','mfa-permission','logout','auth-failed'].includes(path))return adminSession(req,res);
  try{
   if(req.method!=='POST'||req.get('Origin')!==process.env.COMPANY_ADMIN_ORIGIN||!req.is('application/json')||req.rawBody?.length>20000)throw Error();
-  const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__Host-admin_session='))?.slice('__Host-admin_session='.length)||'';
+ const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__session='))?.slice('__session='.length)||'';
   if(path==='products') {await adminPortal.authorize(cookie,false,'products');return res.json({products:adminPortal.products(),categories:adminPortal.categories});}
   if(path==='mail/preview')return res.json(await adminPortal.preview(cookie,req.body.data));
   if(path==='account/consolidation-plan')return res.json(await catalogAdmin.consolidationPlan(cookie,req.body));
@@ -147,7 +162,7 @@ export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.CO
 });
 
 export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT?{serviceAccount:process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT}:{})},async(req,res)=>{
- if(process.env.COMPANY_PUBLIC_READ_ENABLED!=='true')return res.status(503).json({error:'not-ready'});
+ if(!activationValid()||process.env.COMPANY_PUBLIC_READ_ENABLED!=='true')return res.status(503).json({error:'not-ready'});
  try{
   const origin=req.get('Origin');
   if(origin){

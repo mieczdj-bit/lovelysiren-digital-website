@@ -1,0 +1,37 @@
+{
+ "projectId": "lovelysirendigital-4efeb",
+ "region": "us-central1",
+ "runtime": "nodejs22",
+ "database": "(default)",
+ "minInstances": 0,
+ "maxInstances": 1,
+ "firebasePublic": null,
+ "policies": null,
+ "serviceAccounts": {"api": null, "authGuard": null, "admin": null, "publicRead": null},
+ "adminOrigin": null,
+ "customerOrigins": [],
+ "publicOrigins": [],
+ "serviceAudience": null,
+ "serviceCallers": [],
+ "gates": {
+  "BASIC_IDENTITY_ENABLED": false,
+  "COMPANY_PUBLIC_ENROLLMENT_ENABLED": false,
+  "COMPANY_IDENTITY_ENABLED": false,
+  "COMPANY_LIFECYCLE_ENABLED": false,
+  "COMPANY_FEATURES_ENABLED": false,
+  "COMPANY_LINKS_ENABLED": false,
+  "PURCHASE_LINKS_ENABLED": false,
+  "COMPANY_PORTAL_ENABLED": false,
+  "COMPANY_ADMIN_ENABLED": false,
+  "COMPANY_PUBLIC_READ_ENABLED": false
+ },
+ "reviewEvidence": {
+  "projectOwnership": null,
+  "iamAndInheritedGrants": null,
+  "rtaIsolation": null,
+  "identityPlatformAndMfa": null,
+  "policyPublication": null,
+  "budgetAndQuotas": null,
+  "rollbackRevision": null
+ }
+}

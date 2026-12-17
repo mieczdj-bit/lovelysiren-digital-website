@@ -33,7 +33,6 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
   resetPassword:email=>sendPasswordResetEmail(auth,email),
   readProfile:()=>call('profile.read.v1',{}),
   updateProfile:displayName=>call('profile.update.v1',{displayName}),
-  acceptPolicies:policy=>call('policy.accept.v1',policy),
   deleteAccount:()=>call('account.delete.v1',{confirm:true}),
   resumeDeletion:operation=>fetchImpl(endpoint.replace(/\/$/,'')+'/account.delete-resume.v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:operation.operationId,secret:operation.secret})}).then(async r=>{const body=await r.json();if(!r.ok)throw Object.assign(Error(body.error),{code:body.error});return body;}),
   featureProfile:()=>call('features.profile.v1',{}),
