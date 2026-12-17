@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /work/
+Disallow: /drafts/
+Disallow: /staging/
+Disallow: /legal/website-terms/
+
+Sitemap: https://lovelysirendigital.com/sitemap.xml
