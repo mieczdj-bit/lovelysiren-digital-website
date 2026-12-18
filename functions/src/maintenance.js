@@ -15,7 +15,9 @@ export async function pruneExpiredCapabilities(db,{now=Date.now(),limit=100,dryR
     // A cold RTDB transaction may first see null locally. Propose the no-op delete
     // so server compare-and-swap can return its actual value before deciding.
     if(current===null)return null;
-    if(!Number.isFinite(current.expiresAt)||current.expiresAt<=0||current.expiresAt>now)return;
+    if(!Number.isFinite(current.expiresAt)||current.expiresAt<=0||current.expiresAt>now||
+       ['provisioning','completing'].includes(current.state)||
+       Number.isFinite(current.leaseUntil)&&current.leaseUntil>now)return;
     return null;
    },undefined,false);
    if(result.committed)removed[group]++;else skipped[group]++;

@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {expirationFields,validExpiration} from './retention.js';
 import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {AccountError,publishedPolicies} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -34,7 +35,7 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
     const docs=publishedPolicies(config.policy,clock());
     if(input.accepted!==true||input.termsVersion!==docs.terms.version||input.privacyVersion!==docs.privacy.version)fail(403,'consent-required');
     if(record.membership==='full')return {membership:'full',lovelySirenId:record.lovelySirenId};
-    tx.create(firestore.doc('membershipGrants/'+hash(secret)),{uid:a.token.uid,subjectKey:a.subjectKey,lsid:record.lovelySirenId,terms:docs.terms.sha256,privacy:docs.privacy.sha256,expiresAt:clock()+300000});
+    tx.create(firestore.doc('membershipGrants/'+hash(secret)),{uid:a.token.uid,subjectKey:a.subjectKey,lsid:record.lovelySirenId,terms:docs.terms.sha256,privacy:docs.privacy.sha256,...expirationFields(clock()+300000)});
     return {grant:secret,membership:'basic',lovelySirenId:record.lovelySirenId};
    });
   },
@@ -48,7 +49,7 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
    return firestore.runTransaction(async tx=>{
     const {config,uidRef,recordRef,record}=await readState(tx,a);
     const grantRef=firestore.doc('membershipGrants/'+hash(input.grant)),grant=(await tx.get(grantRef)).data();
-    if(!grant||grant.uid!==a.token.uid||grant.subjectKey!==a.subjectKey||grant.lsid!==record.lovelySirenId||grant.expiresAt<=clock())fail(403,'invalid-grant');
+    if(!grant||grant.uid!==a.token.uid||grant.subjectKey!==a.subjectKey||grant.lsid!==record.lovelySirenId||!validExpiration(grant.expiresAt,clock()))fail(403,'invalid-grant');
     const permit=await tx.get(firestore.doc('basicIdentityTestSubjects/'+a.subjectKey));
     if(!enrollmentPermit(enrollmentMode(config),permit.data(),clock()))fail(403,'not-authorized');
     const docs=publishedPolicies(config.policy,clock());

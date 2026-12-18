@@ -8,6 +8,7 @@ import {onRequest} from 'firebase-functions/v2/https';
 import {beforeUserCreated} from 'firebase-functions/v2/identity';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {createHash} from 'node:crypto';
+import {expirationFields} from './retention.js';
 import {AccountError} from './accounts.js';
 import {createGoogleBasicIdentity} from './google-basic-identity.js';
 import {createMembershipUpgrade} from './membership-upgrade.js';
@@ -72,7 +73,7 @@ async function throttle(bearer){
  let token;try{token=await auth.verifyIdToken(bearer,true);}catch{throw new AccountError(401,'sign-in-required');}
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(token.uid||'')||token.aud!==project||token.iss!=='https://securetoken.google.com/'+project||token.firebase?.tenant)throw new AccountError(401,'sign-in-required');
  const window=Math.floor(Date.now()/60000),ref=firestore.doc('identityRateLimits/'+digest(token.uid+':'+window));
- await firestore.runTransaction(async tx=>{const old=await tx.get(ref),count=old.data()?.count||0;if(count>=30)throw new AccountError(429,'rate-limited');if(old.exists)tx.update(ref,{count:count+1});else tx.create(ref,{count:1,expiresAt:(window+2)*60000});});
+ await firestore.runTransaction(async tx=>{const old=await tx.get(ref),count=old.data()?.count||0;if(count>=30)throw new AccountError(429,'rate-limited');if(old.exists)tx.update(ref,{count:count+1,...expirationFields((window+2)*60000)});else tx.create(ref,{count:1,...expirationFields((window+2)*60000)});});
 }
 export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  res.set('Cache-Control','no-store');res.set('X-Content-Type-Options','nosniff');
@@ -176,7 +177,7 @@ export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMP
   let cursor;try{cursor=req.query.cursor?JSON.parse(String(req.query.cursor)):undefined;}catch{return res.status(400).json({error:'invalid-cursor'});}
   // Shared bounded rate counter; edge protection is also required for public activation.
   const bucket=Math.floor(Date.now()/60000),key=digest((req.ip||'unknown')+':'+bucket);
-  await firestore.runTransaction(async tx=>{const ref=firestore.doc('publicReadLimits/'+key),old=await tx.get(ref),count=old.data()?.count||0;if(count>=60)throw new AccountError(429,'rate-limited');tx.set(ref,{count:count+1,expiresAt:(bucket+2)*60000});});
+  await firestore.runTransaction(async tx=>{const ref=firestore.doc('publicReadLimits/'+key),old=await tx.get(ref),count=old.data()?.count||0;if(count>=60)throw new AccountError(429,'rate-limited');tx.set(ref,{count:count+1,...expirationFields((bucket+2)*60000)});});
   let result;
   if(path==='achievement-share.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(path==='achievement-share.v1')result=await sharing.read(String(req.query.share||''));

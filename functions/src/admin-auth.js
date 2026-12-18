@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {expirationFields,validExpiration} from './retention.js';
 import {AdminError} from './admin-portal.js';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const fail=(status,code)=>{throw new AdminError(status,code)};
@@ -16,7 +17,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
  async function throttle(key,limit,windowMs){
   const now=clock(),bucket=Math.floor(now/windowMs),ref=db.doc('adminAuthLimits/'+digest(key+':'+bucket));
   return db.runTransaction(async tx=>{const old=(await tx.get(ref)).data();if((old?.count||0)>=limit)return false;
-   tx.set(ref,{count:(old?.count||0)+1,expiresAt:(bucket+2)*windowMs});return true;});
+   tx.set(ref,{count:(old?.count||0)+1,...expirationFields((bucket+2)*windowMs)});return true;});
  }
  async function verified(token,recent=false){
   if(!enabled())fail(503,'not-ready');
@@ -36,7 +37,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
    const exchange=db.doc('adminAuthExchanges/'+v.uid),previous=(await tx.get(exchange)).data();
    if(previous&&previous.authTime>=v.authTime)fail(401,'fresh-mfa-required');
    tx.set(exchange,{authTime:v.authTime});
-   tx.create(ref,{uid:v.uid,factorUid,authTime:v.authTime,expiresAt:Math.min(now+3600000,v.permission.sessionExpiresAt),lastActivityAt:now,createdAt:now});audit(tx,v.uid,'login');
+   tx.create(ref,{uid:v.uid,factorUid,authTime:v.authTime,...expirationFields(Math.min(now+3600000,v.permission.sessionExpiresAt)),lastActivityAt:now,createdAt:now});audit(tx,v.uid,'login');
   });
   return {secret,expiresAt:Math.min(now+3600000,v.permission.sessionExpiresAt)};
  }
@@ -59,7 +60,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
  async function check(secret,capability='portal',sensitive=false){
   if(!enabled()||typeof secret!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(secret))fail(401,'sign-in-required');
   const s=(await db.doc('adminSessions/'+digest(secret)).get()).data(),now=clock();
-  if(!s||s.revoked||s.expiresAt<=now||s.authTime>now||!Number.isFinite(s.lastActivityAt)||now-s.lastActivityAt>=1800000)fail(401,'admin-session-expired');
+  if(!s||s.revoked||!validExpiration(s.expiresAt,now)||!Number.isSafeInteger(s.authTime)||s.authTime>now||!Number.isSafeInteger(s.lastActivityAt)||s.lastActivityAt>now||now-s.lastActivityAt>=1800000)fail(401,'admin-session-expired');
   const p=(await db.doc('adminPermissions/'+s.uid).get()).data();
   if(!p?.enabled||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=now||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r]?.includes(capability)))fail(403,'not-authorized');
   // Disabled users and revoked Google sessions must lose access even before cookie expiry.
@@ -70,7 +71,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   // Only authenticated requests extend the idle deadline. Recheck atomically to
   // prevent a concurrent request from reviving an expired or revoked session.
   await db.runTransaction(async tx=>{const ref=db.doc('adminSessions/'+digest(secret)),current=(await tx.get(ref)).data(),time=clock();
-   if(!current||current.revoked||current.expiresAt<=time||time-current.lastActivityAt>=1800000)fail(401,'admin-session-expired');
+   if(!current||current.revoked||!validExpiration(current.expiresAt,time)||!Number.isSafeInteger(current.lastActivityAt)||current.lastActivityAt>time||time-current.lastActivityAt>=1800000)fail(401,'admin-session-expired');
    tx.update(ref,{lastActivityAt:time});
   });
   return s.uid;

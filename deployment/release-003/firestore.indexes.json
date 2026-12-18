@@ -5,5 +5,12 @@
   {"collectionGroup":"adminMailRead","queryScope":"COLLECTION","fields":[{"fieldPath":"account","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"ASCENDING"}]},
   {"collectionGroup":"companyAchievementRecords","queryScope":"COLLECTION","fields":[{"fieldPath":"lsid","order":"ASCENDING"},{"fieldPath":"completedAt","order":"DESCENDING"}]}
  ],
- "fieldOverrides":[]
+ "fieldOverrides":[
+  {"collectionGroup":"identityRateLimits","fieldPath":"purgeAt","ttl":true,"indexes":[]},
+  {"collectionGroup":"publicReadLimits","fieldPath":"purgeAt","ttl":true,"indexes":[]},
+  {"collectionGroup":"adminAuthLimits","fieldPath":"purgeAt","ttl":true,"indexes":[]},
+  {"collectionGroup":"adminSessions","fieldPath":"purgeAt","ttl":true,"indexes":[]},
+  {"collectionGroup":"membershipGrants","fieldPath":"purgeAt","ttl":true,"indexes":[]},
+  {"collectionGroup":"productLinkChallenges","fieldPath":"purgeAt","ttl":true,"indexes":[]}
+ ]
 }
