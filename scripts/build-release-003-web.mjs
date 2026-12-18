@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync,copyFileSync,cpSync,rmSync} from 'n
 import {resolve} from 'node:path';
 import {build} from 'esbuild';
 import {validateReleaseConfig} from '../functions/src/release-configuration.js';
+import {publicFirebaseOptions} from './public-firebase-options.mjs';
 
 // Local artifacts only. Configuration is supplied outside Git by the operator.
 const file=process.argv[2];
@@ -16,7 +17,7 @@ const out=resolve('work/release-003-web'),customer=resolve(out,'customer'),admin
 // Fixed, ignored build output only. Stale files must never enter a hosting package.
 rmSync(out,{recursive:true,force:true});
 mkdirSync(customer,{recursive:true});mkdirSync(admin,{recursive:true});
-const publicFirebase=Object.fromEntries(['projectId','authDomain','apiKey','appId','storageBucket','messagingSenderId','measurementId'].filter(k=>typeof f[k]==='string').map(k=>[k,f[k]]));
+const publicFirebase=publicFirebaseOptions(f);
 const copy=(from,to)=>copyFileSync(from,to);
 copy('staging/customer-portal/portal.css',resolve(customer,'portal.css'));
 cpSync('staging/customer-portal/art',resolve(customer,'art'),{recursive:true});
@@ -44,7 +45,7 @@ writeFileSync(resolve(admin,'index.html'),html);
 writeFileSync(resolve(admin,'login.js'),`import {createGoogleAdminLogin} from './google-auth.js';
 import * as sdk from './sdk.js';
 export const adminConfig={enabled:true};
-export async function configureGoogleLogin(request){return createGoogleAdminLogin(sdk,sdk.getAuth(sdk.initializeApp(${JSON.stringify(f)},'lovelysiren-admin')),request);}
+export async function configureGoogleLogin(request){return createGoogleAdminLogin(sdk,sdk.getAuth(sdk.initializeApp(${JSON.stringify(publicFirebase)},'lovelysiren-admin')),request);}
 `);
 await build({entryPoints:['admin-local/firebase-entry.js'],bundle:true,format:'esm',platform:'browser',outfile:resolve(admin,'sdk.js')});
 console.log('Local portal artifacts prepared in work/release-003-web. No hosting or deployment performed.');

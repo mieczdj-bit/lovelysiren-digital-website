@@ -1,0 +1,28 @@
+{
+  "inspectionDate": "2026-12-18",
+  "projectId": "lovelysirendigital-4efeb",
+  "projectNumber": "338166736333",
+  "billingEnabled": true,
+  "billingAccountLinked": true,
+  "billingAccountOpen": true,
+  "trialAndBudget": {
+    "producerReported": "Blaze Free Trial, $300 at setup, expiry 2027-03-19, $10 monthly alerts",
+    "independentlyVerified": false,
+    "reason": "Budget API returned SERVICE_DISABLED; billing association does not reveal credit balance, trial status or budget configuration."
+  },
+  "registeredApps": [],
+  "identityConfiguration": "Identity Platform GET returned CONFIGURATION_NOT_FOUND",
+  "firestore": "API disabled",
+  "functions": "API disabled",
+  "run": "API disabled",
+  "hostingSites": ["lovelysirendigital-4efeb"],
+  "customHostingDomains": [],
+  "hostingVersions": [],
+  "storageBuckets": [],
+  "firestoreRulesReleases": [],
+  "runtimeIdentities": [],
+  "existingServiceAccounts": ["firebase-adminsdk-fbsvc"],
+  "rtaProjectsModified": false,
+  "androidPackage": "com.lovelysirendigital.roadtriparcade",
+  "cloudChangesMade": false
+}
