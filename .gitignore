@@ -8,3 +8,5 @@ functions/.env*
 !functions/*.example
 *-debug.log
 firebase-debug.log*
+.firebase/
+*.local.json

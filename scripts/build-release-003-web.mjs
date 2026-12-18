@@ -3,11 +3,19 @@ import {resolve} from 'node:path';
 import {build} from 'esbuild';
 import {validateReleaseConfig} from '../functions/src/release-configuration.js';
 import {publicFirebaseOptions} from './public-firebase-options.mjs';
+import {verifyPublishedPolicies} from './preflight-release-003.mjs';
 
 // Local artifacts only. Configuration is supplied outside Git by the operator.
 const file=process.argv[2];
 if(!file)throw Error('Supply the reviewed private release configuration path.');
-const c=JSON.parse(readFileSync(file,'utf8')),errors=validateReleaseConfig(c);
+const c=JSON.parse(readFileSync(file,'utf8'));
+// Portal assets contain public settings only. This mode never authorizes a
+// backend or enables a runtime gate; trusted game callers may be unconfigured.
+const portalOnly=process.argv.includes('--portal-assets-only');
+const errors=portalOnly?verifyPublishedPolicies(c.policies):validateReleaseConfig(c);
+if(portalOnly&&(!Array.isArray(c.customerOrigins)||c.customerOrigins[0]!=='https://lovelysiren-account.web.app'||
+ c.adminOrigin!=='https://lovelysiren-admin.web.app'||c.projectId!=='lovelysirendigital-4efeb'))
+ errors.push('Unexpected controlled Hosting origins or project');
 const f=c.firebasePublic;
 if(f?.projectId!==c.projectId||f?.authDomain!==c.projectId+'.firebaseapp.com'||
  !['apiKey','appId'].every(k=>typeof f?.[k]==='string'&&f[k].length>8&&!/replace|example/i.test(f[k])))

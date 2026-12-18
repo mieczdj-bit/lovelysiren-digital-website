@@ -1,0 +1,21 @@
+{
+  "hosting": [
+    {
+      "site": "lovelysiren-account",
+      "public": "work/release-003-web/customer",
+      "headers": [{"source": "**", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}, {"key": "Cache-Control", "value": "no-store"}]}],
+      "rewrites": [{"source": "/api/company/**", "function": {"functionId": "lovelysirenCompanyIdentityApi", "region": "us-central1"}}]
+    },
+    {
+      "site": "lovelysiren-admin",
+      "public": "work/release-003-web/admin",
+      "redirects": [{"source": "/", "destination": "/admin/", "type": 302}],
+      "headers": [{"source": "**", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}, {"key": "Cache-Control", "value": "no-store"}]}],
+      "rewrites": [
+        {"source": "/admin/api/**", "function": {"functionId": "lovelysirenCompanyAdminApi", "region": "us-central1"}},
+        {"source": "/admin/dashboard/**", "destination": "/admin/index.html"},
+        {"source": "/admin/denied/**", "destination": "/admin/index.html"}
+      ]
+    }
+  ]
+}

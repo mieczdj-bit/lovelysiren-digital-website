@@ -1,0 +1,4 @@
+{
+  "functions": [{"source": "work/company-024/functions", "codebase": "company-024", "runtime": "nodejs22", "ignore": ["node_modules", ".git", ".env.local", "*.log", "source-manifest.json"]}],
+  "firestore": {"rules": "deployment/company-024/firestore.rules", "indexes": "deployment/release-003/firestore.indexes.json"}
+}
