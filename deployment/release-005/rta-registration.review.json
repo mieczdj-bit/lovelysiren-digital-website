@@ -1,0 +1,11 @@
+{
+  "product": "rta",
+  "androidPackage": "com.lovelysirendigital.roadtriparcade",
+  "status": "awaiting-producer-verification",
+  "playVerification": "RTA trusted backend",
+  "serviceCallerSubject": null,
+  "serviceCallerEmail": null,
+  "serviceAudience": null,
+  "approvedSkus": [],
+  "activationEnabled": false
+}

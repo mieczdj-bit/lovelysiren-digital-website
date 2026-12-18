@@ -11,7 +11,7 @@ async function enter(){const p=await api('/products');products=p.products;catego
 async function getGoogle(){return google??=await configureGoogleLogin(async(path,{token,phoneNumber})=>{const target=adminConfig.enabled?'/admin/api/'+path.replace(/^\/admin\//,''):path;const r=await fetch(target,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(phoneNumber?{phoneNumber}:{})});const v=await r.json();if(!r.ok)throw Error(v.error);return v})}
 function sms(message){byId('phone-form').hidden=true;byId('sms-panel').hidden=false;byId('sms-destination').textContent=message;byId('mfa-form').hidden=true;byId('send-code').textContent='Send SMS code'}
 document.querySelector('#login').onclick=run(async()=>{await api('/login');await enter()});
-byId('test-customer').onclick=run(async()=>{await api('/test-customer')});
+if(byId('test-customer'))byId('test-customer').onclick=run(async()=>{await api('/test-customer')});
 if(adminConfig.enabled){byId('login').hidden=true;byId('google-login').hidden=false;byId('setup-mfa').hidden=false}
 byId('google-login').onclick=run(async()=>{const r=await (await getGoogle()).signIn();sms('Verification phone '+r.masked)});
 byId('setup-mfa').onclick=run(()=>{byId('phone-form').hidden=false;byId('sms-panel').hidden=true});

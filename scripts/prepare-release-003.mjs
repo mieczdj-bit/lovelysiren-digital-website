@@ -7,6 +7,8 @@ const c=JSON.parse(readFileSync(file,'utf8')),errors=validateReleaseConfig(c);
 if(errors.length)throw Error(errors.join('; '));
 // Write review artifacts only. No CLI, network calls, credentials or activation.
 const out=resolve('work/release-003');mkdirSync(out,{recursive:true});
+// Firebase resolves source paths relative to its config. The combined config
+// is written at the project root so all sources stay inside the project.
 const env={LOVELYSIREN_FIREBASE_PROJECT_ID:c.projectId,
  ACCOUNT_API_SERVICE_ACCOUNT:c.serviceAccounts.api,ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT:c.serviceAccounts.authGuard,
  COMPANY_ADMIN_SERVICE_ACCOUNT:c.serviceAccounts.admin,COMPANY_PUBLIC_SERVICE_ACCOUNT:c.serviceAccounts.publicRead,
@@ -28,7 +30,7 @@ const hosting=[
  {target:'company-admin',public:'work/release-003-web/admin',redirects:[{source:'/',destination:'/admin/',type:302}],headers:[{source:'/admin/**',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'Cache-Control',value:'no-store'}]}],rewrites:[{source:'/admin/api/**',function:{functionId:'lovelysirenCompanyAdminApi',region:c.region}},{source:'/admin/dashboard/**',destination:'/admin/index.html'},{source:'/admin/denied/**',destination:'/admin/index.html'}]}
 ];
 writeFileSync(resolve(out,'hosting.review.json'),JSON.stringify({hosting},null,2));
-writeFileSync(resolve(out,'firebase.review.json'),JSON.stringify({
+writeFileSync(resolve('firebase.release-003.review.json'),JSON.stringify({
  functions:[{source:'work/company-024/functions',codebase:'company-024',runtime:c.runtime,ignore:['node_modules','.git','.env*','*.log','source-manifest.json']}],
  firestore:{rules:'deployment/company-024/firestore.rules',indexes:'deployment/release-003/firestore.indexes.json'},hosting
 },null,2));

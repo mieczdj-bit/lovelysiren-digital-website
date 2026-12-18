@@ -1,0 +1,17 @@
+{
+  "inspectionDate": "2026-12-18",
+  "projectId": "lovelysirendigital-4efeb",
+  "projectNumber": "338166736333",
+  "displayName": "LovelySirenDigital",
+  "billingEnabled": false,
+  "billingAccountLinked": false,
+  "registeredApps": [],
+  "hostingSites": ["lovelysirendigital-4efeb"],
+  "firestore": "API unavailable or disabled",
+  "functions": "API unavailable or disabled",
+  "identityConfiguration": "CONFIGURATION_NOT_FOUND",
+  "runtimeServiceAccounts": [],
+  "rtaProjectsReadOnly": ["road-trip-arcade", "road-trip-arcade-staging"],
+  "androidPackage": "com.lovelysirendigital.roadtriparcade",
+  "scope": "Read-only project inventory. No live resources or billing changes."
+}
