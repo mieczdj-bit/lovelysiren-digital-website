@@ -9,7 +9,7 @@ function audience(s){
  try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&
   origin(u.origin)&&!s.endsWith('/');}catch{return false;}
 }
-export function validateReleaseConfig(c){
+export function validateReleaseConfig(c,{adminOnly=false}={}){
  const errors=[],check=(ok,msg)=>{if(!ok)errors.push(msg);};
  if(!c||typeof c!=='object'||Array.isArray(c))return ['Configuration object required'];
  check(c.projectId==='lovelysirendigital-4efeb','Unexpected company project');
@@ -31,9 +31,12 @@ export function validateReleaseConfig(c){
  check(origin(c.adminOrigin),'Exact HTTPS admin origin required');
  for(const k of ['customerOrigins','publicOrigins'])check(Array.isArray(c[k])&&c[k].length>0&&c[k].every(origin)&&new Set(c[k]).size===c[k].length,'Exact HTTPS '+k+' required');
  check(Array.isArray(c.customerOrigins)&&!c.customerOrigins.includes(c.adminOrigin),'Admin origin must be separate');
- check(audience(c.serviceAudience),'Exact HTTPS service audience required');
  const callers=c.serviceCallers;
- check(Array.isArray(callers)&&callers.length>0&&callers.every(x=>x&&/^\d{6,30}$/.test(x.subject||'')&&typeof x.email==='string'&&/^[a-z][a-z0-9-]+@[a-z0-9.-]+\.iam\.gserviceaccount\.com$/.test(x.email)&&/^[a-z0-9-]{1,40}$/.test(x.product||''))&&new Set(callers.map(x=>x?.subject)).size===callers.length,'Reviewed unique service callers required');
+ // Administrator-only testing has no dependency on an RTA service identity.
+ // An empty allowlist remains closed at the trusted-service boundary.
+ const noCallers=adminOnly&&c.serviceAudience===null&&Array.isArray(callers)&&callers.length===0;
+ check(noCallers||audience(c.serviceAudience),'Exact HTTPS service audience required');
+ check(noCallers||Array.isArray(callers)&&callers.length>0&&callers.every(x=>x&&/^\d{6,30}$/.test(x.subject||'')&&typeof x.email==='string'&&/^[a-z][a-z0-9-]+@[a-z0-9.-]+\.iam\.gserviceaccount\.com$/.test(x.email)&&/^[a-z0-9-]{1,40}$/.test(x.product||''))&&new Set(callers.map(x=>x?.subject)).size===callers.length,'Reviewed unique service callers required');
  check(c.gates&&Object.keys(c.gates).length===GATES.length&&GATES.every(k=>c.gates[k]===false),'Initial release gates must all be false');
  for(const key of evidence)check(nonempty(c.reviewEvidence?.[key]),'Missing review evidence: '+key);
  return errors;
@@ -45,7 +48,8 @@ export function validateRuntimeActivation(env, now=Date.now()){
  const requested=GATES.filter(k=>env[k]==='true');
  if(!requested.length)return [];
  let c;try{c=JSON.parse(env.COMPANY_RELEASE_CONFIG||'');}catch{return ['Reviewed release configuration required'];}
- const errors=validateReleaseConfig(c);
+ const adminOnly=requested.length===1&&requested[0]==='COMPANY_ADMIN_ENABLED';
+ const errors=validateReleaseConfig(c,{adminOnly});
  const dependencies={
   COMPANY_PUBLIC_ENROLLMENT_ENABLED:['BASIC_IDENTITY_ENABLED'],
   COMPANY_LIFECYCLE_ENABLED:['COMPANY_IDENTITY_ENABLED'],
@@ -65,7 +69,7 @@ export function validateRuntimeActivation(env, now=Date.now()){
  for(const [role,key] of Object.entries(mapping))if(c?.serviceAccounts?.[role]!==env[key])errors.push('Runtime identity mismatch: '+role);
  if(c?.adminOrigin!==env.COMPANY_ADMIN_ORIGIN||JSON.stringify(c?.customerOrigins)!==env.BASIC_IDENTITY_ORIGINS||
    JSON.stringify(c?.publicOrigins)!==env.COMPANY_PUBLIC_ORIGINS||
-   c?.serviceAudience!==env.IDENTITY_SERVICE_AUDIENCE||JSON.stringify(c?.serviceCallers)!==env.IDENTITY_SERVICE_CALLERS)
+   (c?.serviceAudience??null)!==(env.IDENTITY_SERVICE_AUDIENCE||null)||JSON.stringify(c?.serviceCallers)!==env.IDENTITY_SERVICE_CALLERS)
   errors.push('Runtime origin or caller configuration mismatch');
  return errors;
 }

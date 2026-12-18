@@ -14,7 +14,7 @@ const c=JSON.parse(readFileSync(file,'utf8'));
 const portalOnly=process.argv.includes('--portal-assets-only');
 const errors=portalOnly?verifyPublishedPolicies(c.policies):validateReleaseConfig(c);
 if(portalOnly&&(!Array.isArray(c.customerOrigins)||c.customerOrigins[0]!=='https://lovelysiren-account.web.app'||
- c.adminOrigin!=='https://lovelysiren-admin.web.app'||c.projectId!=='lovelysirendigital-4efeb'))
+ !['https://lovelysiren-admin.web.app','https://admin.lovelysirendigital.com'].includes(c.adminOrigin)||c.projectId!=='lovelysirendigital-4efeb'))
  errors.push('Unexpected controlled Hosting origins or project');
 const f=c.firebasePublic;
 if(f?.projectId!==c.projectId||f?.authDomain!==c.projectId+'.firebaseapp.com'||
