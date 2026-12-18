@@ -14,7 +14,10 @@ export function createGoogleAdminLogin(sdk,auth,request,{now=Date.now}={}){
  }
  async function signIn(){
   reset();
-  try{const result=await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());await sdk.signOut(auth);throw Error('SMS enrollment is required. Contact the administrator operator.');}
+  try{const result=await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());
+   try{await request('/admin/eligibility',{token:await result.user.getIdToken(true)});}
+   finally{await sdk.signOut(auth);}
+   throw Error('SMS enrollment is required. Contact the administrator operator.');}
   catch(e){if(e.code!=='auth/multi-factor-auth-required')throw e;resolver=sdk.getMultiFactorResolver(auth,e);
    const hint=resolver.hints.find(h=>h.factorId==='phone');if(!hint)throw Error('An approved SMS factor is required.');
    // Server returns only the operator-approved masked number; Firebase chooses the enrolled factor.

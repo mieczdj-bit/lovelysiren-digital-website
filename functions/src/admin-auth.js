@@ -41,6 +41,18 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   });
   return {secret,expiresAt:Math.min(now+3600000,v.permission.sessionExpiresAt)};
  }
+ // Preflight reveals only whether this verified Google identity may proceed.
+ // It never creates a session and never substitutes for SMS verification.
+ async function eligibility(token){
+  if(!enabled())fail(503,'not-ready');
+  let t,u;try{t=await auth.verifyIdToken(token,true);u=await auth.getUser(t.uid)}catch{fail(401,'sign-in-required')}
+  if(t.aud!==projectId||!/^[-a-zA-Z0-9_]{1,128}$/.test(t.uid||'')||t.firebase?.tenant||!verifyProvider(t)||u.disabled||!u.emailVerified)fail(403,'not-authorized');
+  const p=(await db.doc('adminPermissions/'+t.uid).get()).data();
+  if(!p?.enabled||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=clock()||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r])){
+   await failed(token);fail(403,'access-denied');
+  }
+  return {eligible:true};
+ }
  async function enrollmentPermission(token,phoneNumber){
   if(!enabled())fail(503,'not-ready');
   let t,u;try{t=await auth.verifyIdToken(token,true);u=await auth.getUser(t.uid)}catch{fail(401,'sign-in-required')}
@@ -81,5 +93,5 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   const ref=db.doc('adminSessions/'+digest(secret));
   await db.runTransaction(async tx=>{const s=(await tx.get(ref)).data();if(s&&!s.revoked){tx.update(ref,{revoked:true});audit(tx,s.uid,'logout')}});
  }
- return {start,check,logout,enrollmentPermission,failed};
+ return {start,check,logout,enrollmentPermission,failed,eligibility};
 }

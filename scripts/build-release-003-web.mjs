@@ -38,7 +38,8 @@ copy('admin-local/portal.js',resolve(admin,'portal.js'));
 copy('admin-local/google-auth.js',resolve(admin,'google-auth.js'));
 html=readFileSync('admin-local/index.html','utf8').replace('Administration · Local preview','Administration')
  .replace('<button id="login">Sign in as synthetic administrator</button>','<button id="login" hidden>Sign in</button>')
- .replace('href="/portal.css"','href="./portal.css"').replace('src="/portal.js"','src="./portal.js"');
+ .replace('<button id="test-customer">Test non-administrator access</button>','')
+ .replace('href="/admin/portal.css"','href="/admin/portal.css"');
 writeFileSync(resolve(admin,'index.html'),html);
 writeFileSync(resolve(admin,'login.js'),`import {createGoogleAdminLogin} from './google-auth.js';
 import * as sdk from './sdk.js';

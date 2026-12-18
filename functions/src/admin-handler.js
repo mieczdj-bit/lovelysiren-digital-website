@@ -12,6 +12,7 @@ export function createAdminSessionHandler({sessionAuth,allowedOrigin}){
    if(path==='logout'){await sessionAuth.logout(cookie);res.set('Set-Cookie','__session=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0');return res.json({ok:true});}
    const bearer=req.get('Authorization')||'';
    if(!/^Bearer [A-Za-z0-9_.-]{20,10000}$/.test(bearer))throw new AdminError(401,'sign-in-required');
+   if(path==='eligibility')return res.json(await sessionAuth.eligibility(bearer.slice(7)));
    if(path==='mfa-permission')return res.json(await sessionAuth.enrollmentPermission(bearer.slice(7),req.body?.phoneNumber));
    if(path!=='session')throw new AdminError(404,'not-found');
    const session=await sessionAuth.start(bearer.slice(7));

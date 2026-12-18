@@ -25,7 +25,7 @@ writeFileSync(resolve(out,'controls.disabled.review.json'),JSON.stringify({
 },null,2));
 const hosting=[
  {target:'company-customer',public:'work/release-003-web/customer',rewrites:[{source:'/api/company/**',function:{functionId:'lovelysirenCompanyIdentityApi',region:c.region}}]},
- {target:'company-admin',public:'work/release-003-web/admin',redirects:[{source:'/',destination:'/admin/',type:302}],rewrites:[{source:'/admin/api/**',function:{functionId:'lovelysirenCompanyAdminApi',region:c.region}}]}
+ {target:'company-admin',public:'work/release-003-web/admin',redirects:[{source:'/',destination:'/admin/',type:302}],headers:[{source:'/admin/**',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'Cache-Control',value:'no-store'}]}],rewrites:[{source:'/admin/api/**',function:{functionId:'lovelysirenCompanyAdminApi',region:c.region}},{source:'/admin/dashboard/**',destination:'/admin/index.html'},{source:'/admin/denied/**',destination:'/admin/index.html'}]}
 ];
 writeFileSync(resolve(out,'hosting.review.json'),JSON.stringify({hosting},null,2));
 writeFileSync(resolve(out,'firebase.review.json'),JSON.stringify({

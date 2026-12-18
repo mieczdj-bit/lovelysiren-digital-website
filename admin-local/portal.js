@@ -3,20 +3,23 @@ let token='',view='dashboard',editing=null,products=[],categories=[],google;
 const content=document.querySelector('#content'),status=document.querySelector('#status');
 async function api(path,body={}){const r=await fetch((adminConfig.enabled?'/admin/api':'')+path,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
-const run=fn=>async()=>{try{status.textContent='';await fn()}catch(e){status.textContent=e.message||'Authentication failed.'}};
+function deny(){byId('login-panel').hidden=true;byId('workspace').hidden=true;byId('logout').hidden=true;byId('denied').hidden=false;history.replaceState(null,'',adminPath('denied/'))}
+function adminPath(s=''){return location.pathname.startsWith('/admin')?'/admin/'+s:'/'+s}
+const run=fn=>async()=>{try{status.textContent='';await fn()}catch(e){if(['access-denied','not-authorized'].includes(e.message)){deny();return}status.textContent=e.message||'Authentication failed.'}};
 const byId=id=>document.querySelector('#'+id);
-async function enter(){const p=await api('/products');products=p.products;categories=p.categories;byId('workspace').hidden=false;byId('login-panel').hidden=true;byId('logout').hidden=false;await show('dashboard')}
+async function enter(){const p=await api('/products');products=p.products;categories=p.categories;byId('denied').hidden=true;byId('workspace').hidden=false;byId('login-panel').hidden=true;byId('logout').hidden=false;history.replaceState(null,'',adminPath('dashboard/'));await show('dashboard')}
 async function getGoogle(){return google??=await configureGoogleLogin(async(path,{token,phoneNumber})=>{const target=adminConfig.enabled?'/admin/api/'+path.replace(/^\/admin\//,''):path;const r=await fetch(target,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(phoneNumber?{phoneNumber}:{})});const v=await r.json();if(!r.ok)throw Error(v.error);return v})}
 function sms(message){byId('phone-form').hidden=true;byId('sms-panel').hidden=false;byId('sms-destination').textContent=message;byId('mfa-form').hidden=true;byId('send-code').textContent='Send SMS code'}
 document.querySelector('#login').onclick=run(async()=>{await api('/login');await enter()});
+byId('test-customer').onclick=run(async()=>{await api('/test-customer')});
 if(adminConfig.enabled){byId('login').hidden=true;byId('google-login').hidden=false;byId('setup-mfa').hidden=false}
 byId('google-login').onclick=run(async()=>{const r=await (await getGoogle()).signIn();sms('Verification phone '+r.masked)});
 byId('setup-mfa').onclick=run(()=>{byId('phone-form').hidden=false;byId('sms-panel').hidden=true});
 byId('phone-form').onsubmit=e=>{e.preventDefault();void run(async()=>{const phone=byId('phone').value.trim();await (await getGoogle()).enroll(phone);byId('phone').value='';sms('Approved phone ••• '+phone.slice(-4));})()};
 byId('send-code').onclick=run(async()=>{await google.send('sms-recaptcha');byId('mfa-form').hidden=false;byId('send-code').textContent='Resend code';status.textContent='SMS requested. Code expires in five minutes.'});
 byId('mfa-form').onsubmit=e=>{e.preventDefault();void run(async()=>{let r;try{r=await google.verify(byId('mfa-code').value)}catch(e){await api('/admin/auth-failed').catch(()=>{});throw Error('Verification failed. Check the code or request a new one.')}finally{byId('mfa-code').value=''}byId('sms-panel').hidden=true;if(r.enrolled){status.textContent='Phone enrolled. Sign in again to continue.';return}await enter()})()};
-byId('logout').onclick=run(async()=>{await api('/logout');byId('workspace').hidden=true;byId('login-panel').hidden=false;byId('logout').hidden=true;status.textContent='Signed out.'});
-void api('/session-status').then(()=>enter()).catch(()=>{});
+byId('logout').onclick=run(async()=>{await api('/logout');byId('workspace').hidden=true;byId('login-panel').hidden=false;byId('logout').hidden=true;history.replaceState(null,'',adminPath());status.textContent='Signed out.'});
+void api('/session-status').then(()=>enter()).catch(()=>{history.replaceState(null,'',adminPath())});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=run(()=>show(b.dataset.view)));
 function field(form,label,name,value='',type='text',options){const l=el('label',label),n=el(options?'select':type==='textarea'?'textarea':'input');n.name=name;if(!options&&type!=='textarea')n.type=type;if(options)for(const [v,t] of options){const o=el('option',t);o.value=v;n.append(o)}n.value=value;l.append(n);form.append(l);return n}
 function button(parent,title,fn){const b=el('button',title);b.type='button';b.onclick=run(fn);parent.append(b)}

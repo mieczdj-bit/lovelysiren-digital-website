@@ -143,7 +143,7 @@ export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.CO
    await adminAuth.check(cookie);return res.json({active:true});
   }catch{return res.status(401).json({error:'sign-in-required'});}
  }
- if(['session','mfa-permission','logout','auth-failed'].includes(path))return adminSession(req,res);
+ if(['session','eligibility','mfa-permission','logout','auth-failed'].includes(path))return adminSession(req,res);
  try{
   if(req.method!=='POST'||req.get('Origin')!==process.env.COMPANY_ADMIN_ORIGIN||!req.is('application/json')||req.rawBody?.length>20000)throw Error();
  const cookie=(req.get('Cookie')||'').split('; ').find(v=>v.startsWith('__session='))?.slice('__session='.length)||'';

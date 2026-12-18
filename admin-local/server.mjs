@@ -12,28 +12,35 @@ const projectId='demo-lovelysiren-admin';
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:18080'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:19099')throw Error('Isolated emulators required');
 const app=initializeApp({projectId}),db=getFirestore(app),auth=getAuth(app);
 const syntheticPassword=randomBytes(32).toString('base64url');
-try{await auth.deleteUser('synthetic-admin')}catch(e){if(e.code!=='auth/user-not-found')throw e}
-await auth.createUser({uid:'synthetic-admin',email:'admin@example.test',password:syntheticPassword,emailVerified:true});
+for(const [uid,email] of [['synthetic-admin','admin@example.test'],['synthetic-customer','customer@example.test']]){
+ try{await auth.deleteUser(uid)}catch(e){if(e.code!=='auth/user-not-found')throw e}
+ await auth.createUser({uid,email,password:syntheticPassword,emailVerified:true});
+}
 await db.doc('adminPermissions/synthetic-admin').set({enabled:true,roles:['administrator'],sessionExpiresAt:Date.now()+8*3600000});
 // The emulator does not support Google MFA. This explicit local-only verifier
 // simulates both verified factors; the shared default requires real Google + MFA claims.
 const sessionAuth=createAdminAuth({db,auth,projectId,enabled:()=>true,
- verifyProvider:t=>t.firebase?.sign_in_provider==='password'&&t.uid==='synthetic-admin',
+ verifyProvider:t=>t.firebase?.sign_in_provider==='password'&&['synthetic-admin','synthetic-customer'].includes(t.uid),
  verifyMfa:t=>t.uid==='synthetic-admin'&&t.firebase?.sign_in_provider==='password',
  verifySessionFactor:()=>true});
 const portal=createAdminPortal({db,sessionAuth,enabled:()=>true});
 const catalog=createEcosystemAdmin({db,authorize:portal.authorize});
 const delivery=createAdminDelivery({db,authorizeCustomer:async token=>{throw new AdminError(403,'customer-contract-not-configured')}});
-const files={'/':'index.html','/admin/':'index.html','/admin':'index.html','/portal.js':'portal.js','/portal.css':'portal.css','/login.js':'login.js','/google-auth.js':'google-auth.js'};
+const files={'/':'index.html','/admin/':'index.html','/admin':'index.html','/admin/dashboard/':'index.html','/admin/denied/':'index.html','/admin/portal.js':'portal.js','/admin/portal.css':'portal.css','/admin/login.js':'login.js','/admin/google-auth.js':'google-auth.js','/login.js':'login.js','/google-auth.js':'google-auth.js'};
 const mime={html:'text/html',js:'text/javascript',css:'text/css'};
 http.createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(data));};
  try{
   const url=new URL(req.url,'http://127.0.0.1:18767');
-  if(req.method==='GET'&&files[url.pathname]){const f=files[url.pathname];res.writeHead(200,{'content-type':mime[f.split('.').at(-1)],'cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"});res.end(await readFile(new URL(f,import.meta.url)));return;}
+  if(req.method==='GET'&&files[url.pathname]){const f=files[url.pathname];res.writeHead(200,{'content-type':mime[f.split('.').at(-1)],'cache-control':'no-store','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"});let data=await readFile(new URL(f,import.meta.url),'utf8');if(f==='index.html')data=data.replace('https://lovelysirendigital.com/','http://127.0.0.1:18769/');res.end(data);return;}
   if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:18767'||!req.headers['content-type']?.startsWith('application/json'))return send(403,{error:'forbidden'});
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>20000)return send(413,{error:'too-large'});}
   const body=JSON.parse(raw||'{}'),token=(req.headers.authorization||'').replace(/^Bearer /,'');
+  if(url.pathname==='/test-customer'){
+   const response=await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'customer@example.test',password:syntheticPassword,returnSecureToken:true})});
+   const result=await response.json();if(!response.ok)return send(503,{error:'login-failed'});
+   await sessionAuth.eligibility(result.idToken);return send(403,{error:'not-authorized'});
+  }
   if(url.pathname==='/login'){
    const response=await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:syntheticPassword,returnSecureToken:true})});
    const result=await response.json();if(!response.ok)return send(503,{error:'login-failed'});
