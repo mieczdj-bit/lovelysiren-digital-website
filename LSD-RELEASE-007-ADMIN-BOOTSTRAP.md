@@ -1,5 +1,13 @@
 # Administrator bootstrap and custom domains
 
+## Administrator designation · 2026-12-19
+
+The CPO designated `lovelysirendigital@gmail.com` as the sole initial
+administrator. `admin@lovelysirendigital.com` remains a Zoho correspondence
+address. Secondary administrator provisioning is deferred until explicitly
+requested. The bootstrap still requires verification of the Google subject,
+native SMS MFA, a separately authorized expiring server-side role and audit.
+
 ## Findings
 
 On 2026-12-18 both custom hosts reported HOST_ACTIVE and OWNERSHIP_ACTIVE.

@@ -1,5 +1,31 @@
 # Release 007 · Controlled company deployment
 
+## Home workstation recovery · 2026-12-19
+
+Recovered branch `lsd-release-007-controlled-deployment` from
+`699f073aaf2a0b641aac294a5f1bf4310f92d5c0`. The CPO revised the initial
+administrator designation to `lovelysirendigital@gmail.com` only.
+`admin@lovelysirendigital.com` is for Zoho correspondence. Secondary
+administrator provisioning is deferred. The bootstrap script rejects other
+addresses before making cloud requests and still requires a verified Google
+subject, separate role approval, phone fingerprint and audit record.
+
+Both custom portal URLs returned HTTP 200 with normal TLS verification.
+Their CNAMEs resolve to the expected Firebase Hosting sites. This establishes
+HTTPS reachability, while Firebase's internal certificate and ownership state
+still requires an authenticated Hosting API check.
+
+Node 22.24.0 and pnpm 11.25.0 were used for locked dependency installation
+and Node regression tests. The local Google Cloud CLI is 596.0.1. Google
+Cloud CLI, ADC and Firebase CLI sign-in are separate operator steps. The
+initial inspection found no local ADC or Firebase CLI account. Live project
+settings and permissions remain unverified until sign-in completes.
+
+No cloud settings, roles, billing, DNS, deployments or RTA resources were
+changed in this recovery pass. Keep the administrator backend and public
+enrollment disabled. Complete authenticated read-only verification and the
+Google identity dry run before requesting explicit role-provisioning approval.
+
 ## Result · 2026-12-18 UTC
 
 Company infrastructure and gated portal builds deployed. Full interactive Google,

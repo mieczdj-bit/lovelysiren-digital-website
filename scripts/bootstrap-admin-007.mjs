@@ -18,8 +18,10 @@ const privatePath=realpathSync(file),root=realpathSync('.');
 const rel=relative(root,privatePath);
 if(!rel||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('Private configuration must be outside the repository');
 const c=JSON.parse(readFileSync(privatePath,'utf8'));
-if(typeof c.expectedEmail!=='string'||!/^\S+@[^\s@]+\.[^\s@]+$/.test(c.expectedEmail)||
- typeof c.phone!=='string'||!/^\+[1-9]\d{7,14}$/.test(c.phone)||
+// Release 007 authorizes only the initial company Google account.
+if(typeof c.expectedEmail!=='string'||c.expectedEmail.toLowerCase()!=='lovelysirendigital@gmail.com')
+ throw Error('Only the designated initial administrator is eligible for Release 007');
+if(typeof c.phone!=='string'||!/^\+[1-9]\d{7,14}$/.test(c.phone)||
  typeof c.approvalReference!=='string'||! /^[A-Za-z0-9._-]{8,100}$/.test(c.approvalReference)||
  !Number.isSafeInteger(c.roleExpiresAt)||c.roleExpiresAt<=Date.now()||c.roleExpiresAt>Date.now()+86400000)
  throw Error('Invalid private operator configuration or role expiry (maximum 24 hours)');
