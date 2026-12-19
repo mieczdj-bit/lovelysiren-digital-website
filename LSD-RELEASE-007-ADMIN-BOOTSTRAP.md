@@ -66,8 +66,8 @@ phone was created in this investigation.
    Set adminOrigin to the chosen portal origin and activationAuthorization
    to the CPO approval reference, future expiresAt and gates containing only
    COMPANY_ADMIN_ENABLED. Run
-   `node scripts/prepare-admin-activation-007.mjs <private-release-json>`.
-   This produces an ignored local runtime environment. Review and deploy
+   `node scripts/prepare-admin-activation-007.mjs <private-release-json> <new-private-env-path>`.
+   This produces a private local runtime environment outside Git. Review and deploy
    only after explicit activation approval. The script does not deploy.
    The runtime must receive those environment values on all four functions,
    with the same project and distinct service accounts. Keep all other gates,

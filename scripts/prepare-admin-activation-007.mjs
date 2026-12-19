@@ -1,10 +1,15 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,realpathSync} from 'node:fs';
+import {resolve,relative,isAbsolute,sep} from 'node:path';
 import {GATES,validateRuntimeActivation} from '../functions/src/release-configuration.js';
 import {verifyPublishedPolicies} from './preflight-release-003.mjs';
 
 // Generates local, private deployment inputs only. No network or deployment.
 if(process.versions.node.split('.')[0]!=='22')throw Error('Node 22 required');
-const file=process.argv[2];if(!file)throw Error('Supply private reviewed activation configuration');
+const [file,output,...extra]=process.argv.slice(2);
+if(!file||!output||extra.length)throw Error('Supply private reviewed configuration and a new private output path');
+const root=realpathSync('.'),inside=p=>{const r=relative(root,p);return !r||(!r.startsWith('..'+sep)&&r!=='..'&&!isAbsolute(r));};
+const out=resolve(output);
+if(inside(realpathSync(file))||inside(realpathSync(resolve(out,'..'))))throw Error('Configuration must remain outside Git');
 const c=JSON.parse(readFileSync(file,'utf8'));
 if(!['https://admin.lovelysirendigital.com','https://lovelysiren-admin.web.app'].includes(c.adminOrigin)||
  c.serviceAudience!==null||!Array.isArray(c.serviceCallers)||c.serviceCallers.length!==0||
@@ -19,6 +24,5 @@ const env={LOVELYSIREN_FIREBASE_PROJECT_ID:c.projectId,
 const errors=[...validateRuntimeActivation(env),...verifyPublishedPolicies(c.policies)];
 if(errors.length)throw Error(errors.join('; '));
 if(Object.values(env).some(v=>typeof v!=='string'||/[\r\n']/.test(v)))throw Error('Unsafe environment value');
-mkdirSync('work/release-007/admin-activation',{recursive:true});
-writeFileSync('work/release-007/admin-activation/runtime.env',Object.entries(env).map(([k,v])=>k+"='"+v+"'").join('\n')+'\n');
+writeFileSync(out,Object.entries(env).map(([k,v])=>k+"='"+v+"'").join('\n')+'\n',{flag:'wx',mode:0o600});
 console.log('Private admin-only environment prepared. Review before deploying; no cloud changes made.');

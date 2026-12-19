@@ -5,15 +5,15 @@ import {readFileSync,realpathSync} from 'node:fs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve,relative,isAbsolute,sep} from 'node:path';
+import {bootstrapOperatorOptions} from './bootstrap-operator-options.mjs';
 
 const require=createRequire(resolve('functions/package.json'));
 const {initializeApp,applicationDefault}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getFirestore}=require('firebase-admin/firestore');
 const {OAuth2Client}=require('google-auth-library');
-const project='lovelysirendigital-4efeb',origin='http://localhost:8765';
-const args=process.argv.slice(2),file=args.find(a=>!a.startsWith('--')),apply=args.includes('--apply');
-if(!file||args.some(a=>a.startsWith('--')&&a!=='--apply'))throw Error('Supply private operator JSON and optionally --apply');
+const project='lovelysirendigital-4efeb';
+const {file,apply,port,origin,host}=bootstrapOperatorOptions(process.argv.slice(2),8765);
 const privatePath=realpathSync(file),root=realpathSync('.');
 const rel=relative(root,privatePath);
 if(!rel||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('Private configuration must be outside the repository');
@@ -54,7 +54,15 @@ async function provision(idToken){
   catch(e){if(e.code!=='auth/user-not-found')throw e;}
  }
  if(user&&(user.disabled||!user.emailVerified||user.email?.toLowerCase()!==p.email.toLowerCase()))throw Error('Existing identity requires review');
- if(user&&(await db.doc('adminPermissions/'+user.uid).get()).exists)throw Error('Administrator permission already exists; review manually');
+ const subjectKey=digest('google.com:'+p.sub);
+ const playerSubject=db.doc('googleSubjects/'+subjectKey),playerPermit=db.doc('basicIdentityTestSubjects/'+subjectKey);
+ const playerUid=uid=>db.doc('firebaseIdentities/'+digest(project+':'+uid));
+ const [subject,permit]=await db.getAll(playerSubject,playerPermit);
+ if(subject.exists||permit.exists)throw Error('Player subject or permit requires manual review');
+ if(user){
+  const [role,binding]=await db.getAll(db.doc('adminPermissions/'+user.uid),playerUid(user.uid));
+  if(role.exists||binding.exists)throw Error('Existing role or player binding requires manual review');
+ }
  if(!apply)return 'Dry run passed. No account or role was created.';
  if(c.roleExpiresAt<=Date.now())throw Error('Approval expired');
  if(!user){
@@ -66,7 +74,8 @@ async function provision(idToken){
  if(verified.uid!==user.uid||verified.disabled||!verified.emailVerified)throw Error('Identity binding requires review');
  const role=db.doc('adminPermissions/'+verified.uid),audit=db.collection('adminAudit').doc();
  await db.runTransaction(async tx=>{
-  if((await tx.get(role)).exists)throw Error('Administrator permission already exists');
+  const conflicts=await tx.getAll(role,playerSubject,playerPermit,playerUid(verified.uid));
+  if(conflicts.some(s=>s.exists))throw Error('Existing role or player binding requires manual review');
   tx.create(role,{enabled:true,roles:['administrator'],sessionExpiresAt:c.roleExpiresAt,phoneHash:digest('admin-phone:'+c.phone)});
   tx.create(audit,{uid:verified.uid,action:'admin-bootstrap',resource:'admin-permission',reference:c.approvalReference,at:Date.now()});
  });
@@ -75,12 +84,12 @@ async function provision(idToken){
 let used=false;
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- if(req.headers.host!=='localhost:8765'){res.writeHead(403).end();return;}
+ if(req.headers.host!==host){res.writeHead(403).end();return;}
  if(req.method==='GET'&&req.url==='/'){
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Local administrator bootstrap</title>
   <h1>Local administrator bootstrap</h1><p>${apply?'Approved role provisioning':'Read-only verification'}</p>
-  <div id="g_id_onload" data-client_id="${clientId}" data-callback="acceptGoogle" data-nonce="${nonce}" data-auto_prompt="false"></div>
+  <div id="g_id_onload" data-client_id="${clientId}" data-callback="acceptGoogle" data-nonce="${nonce}" data-auto_prompt="false" data-login_hint="lovelysirendigital@gmail.com" data-button_auto_select="false"></div>
   <div class="g_id_signin" data-type="standard"></div><p id="result" role="status"></p>
   <script>async function acceptGoogle(r){const q=await fetch('/verify',{method:'POST',headers:{'Content-Type':'application/json','X-Bootstrap-Nonce':'${nonce}'},body:JSON.stringify({token:r.credential})});document.getElementById('result').textContent=await q.text();}</script>
   <script src="https://accounts.google.com/gsi/client" async defer></script></html>`);return;
@@ -93,6 +102,6 @@ const server=createServer(async(req,res)=>{
  }catch(e){res.writeHead(400).end('Verification or provisioning failed. Review operator configuration and Auth state.');console.error('Bootstrap failed:',e.code||'verification-or-provisioning');process.exitCode=1;}
  finally{server.close();}
 });
-server.listen(8765,'127.0.0.1',()=>console.log('Open '+origin+' in your browser. Select the approved Google identity. '+(apply?'Role provisioning enabled.':'Dry run only.')));
+server.listen(port,'127.0.0.1',()=>console.log('Open '+origin+' in your browser. Select the approved Google identity. '+(apply?'Role provisioning enabled.':'Dry run only.')));
 server.requestTimeout=30000;
 setTimeout(()=>server.close(),600000).unref();

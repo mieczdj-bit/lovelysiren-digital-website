@@ -3,16 +3,17 @@ import {readFileSync,realpathSync} from 'node:fs';
 import {resolve,relative,isAbsolute,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {bootstrapOperatorOptions} from './bootstrap-operator-options.mjs';
 
-const project='lovelysirendigital-4efeb',origin='http://localhost:8766';
-const [file,...flags]=process.argv.slice(2),apply=flags.includes('--apply'),renew=flags.includes('--renew');
-if(!file||flags.some(f=>!['--apply','--renew'].includes(f))||renew&&!apply)throw Error('Supply private configuration and optionally --apply');
+const project='lovelysirendigital-4efeb';
+const {file,apply,renew,port,origin,host}=bootstrapOperatorOptions(process.argv.slice(2),8766,{allowRenew:true});
 const privatePath=realpathSync(file),rel=relative(realpathSync('.'),privatePath);
 if(!rel||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('Configuration must be outside Git');
 const c=JSON.parse(readFileSync(privatePath,'utf8'));
 if(typeof c.expectedEmail!=='string'||!/^\S+@[^\s@]+\.[^\s@]+$/.test(c.expectedEmail))throw Error('Expected Google email required');
 const purpose=c.purpose||'controlled-test';
 if(!['controlled-test','play-reviewer','permanent-player'].includes(purpose))throw Error('Invalid permit purpose');
+if(purpose==='permanent-player'&&c.expectedEmail.toLowerCase()==='lovelysirendigital@gmail.com')throw Error('Administrator cannot be a player');
 if(renew&&!['play-reviewer','permanent-player'].includes(purpose))throw Error('Only designated player or reviewer permits may be renewed');
 const maxLifetime=(purpose==='play-reviewer'?90:1)*86400000;
 const validApproval=()=>typeof c.approvalReference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(c.approvalReference)&&
@@ -100,12 +101,12 @@ async function verify(idToken){
 let used=false;
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- if(req.headers.host!=='localhost:8766'){res.writeHead(403).end();return;}
+ if(req.headers.host!==host){res.writeHead(403).end();return;}
  if(req.method==='GET'&&req.url==='/'){
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Controlled test identity</title>
   <h1>Controlled test identity</h1><p>${apply?'Approved permit provisioning':'Read-only verification'}</p>
-  <div id="g_id_onload" data-client_id="${provider.clientId}" data-callback="acceptGoogle" data-nonce="${nonce}" data-auto_prompt="false"></div>
+  <div id="g_id_onload" data-client_id="${provider.clientId}" data-callback="acceptGoogle" data-nonce="${nonce}" data-auto_prompt="false" data-button_auto_select="false"${purpose==='permanent-player'?' data-login_hint="'+c.expectedEmail.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'"':''}></div>
   <div class="g_id_signin" data-type="standard"></div><p id="result" role="status"></p>
   <script>async function acceptGoogle(r){const q=await fetch('/verify',{method:'POST',headers:{'Content-Type':'application/json','X-Nonce':'${nonce}'},body:JSON.stringify({token:r.credential})});document.getElementById('result').textContent=await q.text();}</script>
   <script src="https://accounts.google.com/gsi/client" async defer></script></html>`);return;
@@ -118,6 +119,6 @@ const server=createServer(async(req,res)=>{
  }catch(e){res.writeHead(400).end('Verification failed. Review operator configuration and any partial Auth record.');console.error('Verification failed',e.code||'review-required');process.exitCode=1;}
  finally{server.close();}
 });
-server.listen(8766,'127.0.0.1',()=>console.log('Open '+origin+' for Google verification. '+(apply?'Approved provisioning.':'Dry run only.')));
+server.listen(port,'127.0.0.1',()=>console.log('Open '+origin+' for Google verification. '+(apply?'Approved provisioning.':'Dry run only.')));
 server.requestTimeout=30000;
 setTimeout(()=>server.close(),600000).unref();
