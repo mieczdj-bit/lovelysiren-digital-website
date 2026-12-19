@@ -61,7 +61,7 @@ const routes = [
     if (!page.url().endsWith('/company.html')) throw new Error('Information menu did not navigate to Company Information');
     checks++;
     const companyMailto = await page.locator('a[href^="mailto:"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')));
-    for (const email of ['contact', 'support', 'suggestions', 'developers', 'privacy']) {
+    for (const email of ['contact', 'support', 'suggestions', 'developer', 'privacy']) {
       if (!companyMailto.includes(`mailto:${email}@lovelysirendigital.com`)) throw new Error(`Company page missing ${email} mailto link`);
     }
     checks++;

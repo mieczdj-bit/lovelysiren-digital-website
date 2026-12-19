@@ -15,7 +15,7 @@ test('company information exposes only approved business details and purpose-spe
     'contact@lovelysirendigital.com',
     'support@lovelysirendigital.com',
     'suggestions@lovelysirendigital.com',
-    'developers@lovelysirendigital.com',
+    'developer@lovelysirendigital.com',
     'privacy@lovelysirendigital.com',
   ]) assert.match(company, new RegExp(`href="mailto:${address.replaceAll('.', '\\.')}"[^>]*>${address.replaceAll('.', '\\.')}<`));
   for (const detail of ['Independent game and application development and publishing studio', 'Virginia sole proprietorship operating under a registered trade name', 'Virginia, United States']) assert.ok(company.includes(detail));
