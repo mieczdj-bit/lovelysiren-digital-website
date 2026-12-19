@@ -12,7 +12,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',documents:{
  terms:{kind:'website-terms',status:'test-fixture',version:'v1',effectiveDate:'2026-01-01',sha256:'a'.repeat(64),url:'https://example.test/terms'},
  privacy:{kind:'website-privacy',status:'test-fixture',version:'v2',effectiveDate:'2026-01-01',sha256:'b'.repeat(64),url:'https://example.test/privacy'}}};
-const input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+const input={firstName:'Test',lastName:'Player',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
 function fixture(){
  const data=new Map([['accountControls/basicIdentity',{enabled:true,mode:'controlled-test',policy}],
  ['basicIdentityTestSubjects/'+hash('google.com:'+subject),{enabled:true,expiresAt:now+60000}],
@@ -61,7 +61,7 @@ test('missing, expired permit, unverified and changed policy fail closed',async(
  await assert.rejects(f.basic(input,'google'),e=>e.code==='not-authorized');
  await assert.rejects(f.resolve('google'),e=>e.code==='not-authorized');
  permit.expiresAt=now+60000;f.token.email_verified=false;
- await assert.rejects(f.resolve('google'),e=>e.code==='not-authorized');
+ await assert.rejects(f.resolve('google'),e=>e.code==='email-verification-required');
  f.token.email_verified=true;f.data.get('accountControls/basicIdentity').policy={...policy,privacyVersion:'v3'};
  await assert.rejects(f.resolve('google'));
 });

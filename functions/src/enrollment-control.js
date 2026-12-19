@@ -10,6 +10,12 @@ export function enrollmentPermit(mode,permit,now){
  return mode==='production-approved'||mode==='controlled-test'&&permit?.enabled===true&&Number.isFinite(permit.expiresAt)&&permit.expiresAt>now;
 }
 
+// Permanent players retain their identity during controlled acceptance.
+// Ordinary account deletion becomes available after approved public transition.
+export function protectedDuringAcceptance(mode,permit){
+ return mode==='controlled-test'&&permit?.purpose==='permanent-player';
+}
+
 // Separate, expiring administrator bootstrap authorization. It grants an Auth
 // identity only, never an administrator role or company account.
 export function adminBootstrapAllowed(enabled,permit,now){

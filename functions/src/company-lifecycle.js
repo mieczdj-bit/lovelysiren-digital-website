@@ -40,13 +40,14 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    // Fence first. The deleted ID remains a tombstone; a fresh verified
    // Google enrollment may replace the subject mapping after completion.
    await firestore.runTransaction(async tx=>{
-    const {record,ref,subjectRef,uidRef}=await read(tx,a,{consent:false,closing:true});
+    const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
+    if(protectedPlayer)fail(403,'controlled-player-protected');
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}
     tx.update(ref,{state:'closing',deletionOperation:operationId});
-    tx.update(subjectRef,{state:'closing'});tx.update(uidRef,{state:'closing'});
-    tx.create(opRef,{lsid:record.lovelySirenId,uid:a.uid,secretHash:hash(secret),uidKey:a.uidKey,subjectKey:a.subjectKey,state:'fenced',cleanupStage:0,createdAt:clock()});
+    if(subjectRef)tx.update(subjectRef,{state:'closing'});tx.update(uidRef,{state:'closing'});
+    tx.create(opRef,{lsid:record.lovelySirenId,uid:a.uid,secretHash:hash(secret),uidKey:a.uidKey,subjectKey:record.subjectKey,googleKey,state:'fenced',cleanupStage:0,createdAt:clock()});
    });
    // Return recovery authority before the external Auth side effect.
    return {operationId,state:'fenced',secret};
@@ -75,7 +76,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    ['companyAchievementRecords','lsid'],['companyStatisticRecords','lsid'],
    ['companyRewardTransactions','lsid'],['companyAvatarRecords','lsid'],
    ['companyEventRecords','lsid'],['productLinkChallenges','lsid'],
-   ['membershipGrants','lsid'],['membershipGrants','uid'],['policyAcceptances','lsid']
+   ['membershipGrants','lsid'],['membershipGrants','uid'],['providerLinkGrants','uid'],['policyAcceptances','lsid']
   ];
   return firestore.runTransaction(async tx=>{
    const current=(await tx.get(ref)).data();
@@ -104,11 +105,14 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     tx.delete(firestore.doc('companyProductOwners/'+hash(product+':'+current.lsid)));
    }
    tx.delete(indexRef);
-   for(const collection of ['companyProfiles','companyProgress','companyRewards','companyAvatarInventory','companyEventInbox','companyStatistics'])
+   for(const collection of ['companyProfiles','companyPrivateProfiles','companyProgress','companyRewards','companyAvatarInventory','companyEventInbox','companyStatistics'])
     tx.delete(firestore.doc(collection+'/'+current.lsid));
+   tx.delete(firestore.doc('pendingCompanyRegistrations/'+current.uidKey));
+   tx.delete(firestore.doc('companyUidTestPermits/'+current.uidKey));
    if(name?.lsid===current.lsid)tx.delete(nameRef);
    tx.set(identityRef,{lovelySirenId:current.lsid,state:'deleted',deletedAt:clock()});
-   tx.set(firestore.doc('googleSubjects/'+current.subjectKey),{state:'deleted',lovelySirenId:current.lsid});
+   const googleKey=Object.hasOwn(current,'googleKey')?current.googleKey:current.subjectKey;
+   if(googleKey)tx.set(firestore.doc('googleSubjects/'+googleKey),{state:'deleted',lovelySirenId:current.lsid});
    tx.set(firestore.doc('firebaseIdentities/'+current.uidKey),{state:'deleted',lovelySirenId:current.lsid});
    tx.set(ref,{state:'completed',secretHash:current.secretHash,completedAt:clock()});
    return {operationId:id,state:'completed'};

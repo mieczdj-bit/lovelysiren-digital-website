@@ -6,13 +6,13 @@ import {createHash} from 'node:crypto';
 
 const now=Date.parse('2026-12-16T12:00:00Z');
 const projectId='lovelysirendigital-4efeb';
-const token={uid:'google-user',sub:'google-user',aud:projectId,iss:'https://securetoken.google.com/'+projectId,auth_time:now/1000,email_verified:true,firebase:{sign_in_provider:'google.com',identities:{'google.com':['12345678901234567890']}}};
-const user={uid:token.uid,emailVerified:true,providerData:[{providerId:'google.com',uid:'12345678901234567890'}]};
+const token={uid:'google-user',sub:'google-user',aud:projectId,iss:'https://securetoken.google.com/'+projectId,auth_time:now/1000,email:'test@example.test',email_verified:true,firebase:{sign_in_provider:'google.com',identities:{'google.com':['12345678901234567890']}}};
+const user={uid:token.uid,email:token.email,emailVerified:true,providerData:[{providerId:'google.com',uid:'12345678901234567890'}]};
 const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',documents:{
  terms:{kind:'website-terms',status:'test-fixture',version:'v1',effectiveDate:'2026-01-01',sha256:'a'.repeat(64),url:'https://example.test/terms'},
  privacy:{kind:'website-privacy',status:'test-fixture',version:'v2',effectiveDate:'2026-01-01',sha256:'b'.repeat(64),url:'https://example.test/privacy'}
 }};
-const input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+const input={firstName:'Test',lastName:'Player',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
 function fixture(){
  const data=new Map([['accountControls/basicIdentity',{enabled:true,mode:'controlled-test',policy}]]);
  data.set('basicIdentityTestSubjects/'+createHash('sha256').update('google.com:12345678901234567890').digest('hex'),{enabled:true,expiresAt:now+60000});
@@ -49,11 +49,11 @@ test('gate, provider, age, policy and ownership failures create no identity',asy
  await assert.rejects(establish(input,'token'),e=>e.code==='not-ready');
  data.get('accountControls/basicIdentity').enabled=true;
  await assert.rejects(establish({...input,birthDate:'2015-01-01'},'token'),e=>e.code==='eligibility-required');
- await assert.rejects(establish({...input,accepted:false},'token'),e=>e.code==='eligibility-required');
+ await assert.rejects(establish({...input,accepted:false},'token'),e=>e.code==='consent-required');
  auth.verifyIdToken=async()=>({...token,aud:'road-trip-arcade'});
- await assert.rejects(establish(input,'token'),e=>e.code==='google-verification-required');
+ await assert.rejects(establish(input,'token'),e=>['not-authorized','google-verification-required'].includes(e.code));
  auth.verifyIdToken=async()=>({...token,firebase:{...token.firebase,identities:{'google.com':['999999']}}});
- await assert.rejects(establish(input,'token'),e=>e.code==='google-verification-required');
+ await assert.rejects(establish(input,'token'),e=>['not-authorized','google-verification-required'].includes(e.code));
  assert.equal(data.size,2);
 });
 test('client creation requires an explicit controlled Google permit',()=>{

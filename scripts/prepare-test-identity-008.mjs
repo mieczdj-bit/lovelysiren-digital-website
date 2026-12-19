@@ -12,8 +12,8 @@ if(!rel||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('
 const c=JSON.parse(readFileSync(privatePath,'utf8'));
 if(typeof c.expectedEmail!=='string'||!/^\S+@[^\s@]+\.[^\s@]+$/.test(c.expectedEmail))throw Error('Expected Google email required');
 const purpose=c.purpose||'controlled-test';
-if(!['controlled-test','play-reviewer'].includes(purpose))throw Error('Invalid permit purpose');
-if(renew&&purpose!=='play-reviewer')throw Error('Only reviewer permits may be renewed');
+if(!['controlled-test','play-reviewer','permanent-player'].includes(purpose))throw Error('Invalid permit purpose');
+if(renew&&!['play-reviewer','permanent-player'].includes(purpose))throw Error('Only designated player or reviewer permits may be renewed');
 const maxLifetime=(purpose==='play-reviewer'?90:1)*86400000;
 const validApproval=()=>typeof c.approvalReference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(c.approvalReference)&&
  Number.isSafeInteger(c.expiresAt)&&c.expiresAt>Date.now()&&c.expiresAt<=Date.now()+maxLifetime;
@@ -51,9 +51,23 @@ async function verify(idToken){
   catch(e){if(e.code!=='auth/user-not-found')throw e;}
  }else if(user.disabled||!user.emailVerified||user.email?.toLowerCase()!==t.email.toLowerCase())throw Error('Existing identity requires review');
  const subjectKey=hash('google.com:'+t.sub),permit=db.doc('basicIdentityTestSubjects/'+subjectKey);
+ if(purpose==='permanent-player'&&user){
+  const [admin,subject,uid]=await db.getAll(db.doc('adminPermissions/'+user.uid),
+   db.doc('googleSubjects/'+subjectKey),db.doc('firebaseIdentities/'+hash(project+':'+user.uid)));
+  if(admin.exists)throw Error('Administrator identity cannot be used as a player');
+  if(subject.exists||uid.exists){
+   const s=subject.data(),u=uid.data();
+   if(!s||!u||s.firebaseUid!==user.uid||u.subjectKey!==subjectKey||
+    s.lovelySirenId!==u.lovelySirenId||!/^lsid_[0-9a-f-]{36}$/.test(s.lovelySirenId||''))
+    throw Error('Existing company identity requires review');
+   const record=(await db.doc('lovelySirenIdentities/'+s.lovelySirenId).get()).data();
+   if(!record||record.state!=='active'||record.firebaseUid!==user.uid||record.subjectKey!==subjectKey)
+    throw Error('Existing company identity requires review');
+  }
+ }
  const prior=await permit.get();
  if(renew){
-  if(!user||!prior.exists||prior.data().purpose!=='play-reviewer'||prior.data().enabled!==true||
+  if(!user||!prior.exists||prior.data().purpose!==purpose||prior.data().enabled!==true||
    !Number.isSafeInteger(prior.data().expiresAt)||prior.data().expiresAt<=Date.now())
    throw Error('Active reviewer permit required for renewal');
  }else if(prior.exists)throw Error('Existing permit requires review');
@@ -69,17 +83,19 @@ async function verify(idToken){
  const audit=db.collection('accountEnrollmentAudit').doc();
  await db.runTransaction(async tx=>{
   const current=await tx.get(permit);
+  if(purpose==='permanent-player'&&(await tx.get(db.doc('adminPermissions/'+linked.uid))).exists)
+   throw Error('Administrator identity cannot be used as a player');
   if(renew){
-   if(!current.exists||current.data().purpose!=='play-reviewer'||current.data().enabled!==true||
+   if(!current.exists||current.data().purpose!==purpose||current.data().enabled!==true||
     !Number.isSafeInteger(current.data().expiresAt)||current.data().expiresAt<=Date.now()||
-    c.expiresAt<=current.data().expiresAt)throw Error('Reviewer renewal requires an active permit and later expiry');
+    c.expiresAt<=current.data().expiresAt)throw Error('Renewal requires an active matching permit and later expiry');
   }else if(current.exists)throw Error('Permit already exists');
   if(!validApproval())throw Error('Approval expired');
   if(renew)tx.update(permit,{expiresAt:c.expiresAt});
   else tx.create(permit,{enabled:true,purpose,expiresAt:c.expiresAt});
-  tx.create(audit,{action:renew?'reviewer-permit-renewed':'controlled-test-permit',purpose,subjectKey,uid:linked.uid,reference:c.approvalReference,expiresAt:c.expiresAt,at:Date.now()});
+  tx.create(audit,{action:renew?'player-permit-renewed':'controlled-test-permit',purpose,subjectKey,uid:linked.uid,reference:c.approvalReference,expiresAt:c.expiresAt,at:Date.now()});
  });
- return 'Expiring test permit created. No company account or production gate was activated.';
+ return 'Scoped permit saved. No company account or production gate was activated.';
 }
 let used=false;
 const server=createServer(async(req,res)=>{

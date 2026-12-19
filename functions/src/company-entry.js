@@ -29,6 +29,8 @@ import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
 import {validateRuntimeActivation} from './release-configuration.js';
 import {userTransport} from './user-transport.js';
+import {createPasswordRegistration} from './password-registration.js';
+import {createProviderLinking} from './provider-linking.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
 const activationValid=()=>local||validateRuntimeActivation(process.env).length===0;
@@ -54,6 +56,8 @@ const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAut
 const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>process.env.PURCHASE_LINKS_ENABLED==='true'});
 const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled:identityEnabled});
 const context=createAccountContext({firestore,auth,projectId:project,enabled:identityEnabled});
+const registration=createPasswordRegistration({firestore,auth,projectId:project,enabled});
+const providerLinks=createProviderLinking({firestore,auth,projectId:project,context,enabled:identityEnabled});
 const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
@@ -81,6 +85,19 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  try{
   if(!activationValid())throw new AccountError(503,'not-ready');
   const path=req.path.replace(/^\/api\/company\//,'').replace(/^\/+|\/+$/g,'');
+  if(path==='registration.password.v1'){
+   if(!enabled())throw new AccountError(503,'not-ready');
+   let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
+   const origin=req.get('Origin');
+   if(origin){
+    if(!Array.isArray(origins)||!origins.includes(origin))throw new AccountError(403,'not-authorized');
+    res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');
+    res.set('Access-Control-Allow-Headers','Content-Type');res.set('Access-Control-Allow-Methods','POST, OPTIONS');
+   }else if(req.get('Cookie'))throw new AccountError(403,'not-authorized');
+   if(req.method==='OPTIONS'&&origin)return res.status(204).send('');
+   if(req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(400,'invalid-input');
+   return res.json(await registration.register(req.body,req.ip||'unknown'));
+  }
   if(path==='identity.basic.v1'&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='account.delete-resume.v1'){
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
@@ -110,8 +127,10 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   const lifecycleRoutes=['profile.read.v1','profile.update.v1','policy.accept.v1','account.delete.v1'];
   const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','achievement.website-visit.v1'];
   const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1','portal.mail-action.v1','portal.mail-bulk.v1','portal.mail-page-action.v1'];
-  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes,'achievement.share.v1'].includes(path))throw new AccountError(404,'not-found');
+  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','registration.status.v1','registration.resend.v1','provider.google-prepare.v1','provider.google-complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes,'achievement.share.v1'].includes(path))throw new AccountError(404,'not-found');
   if(['membership.prepare.v1','membership.complete.v1'].includes(path)&&!enabled())throw new AccountError(503,'not-ready');
+  if(path.startsWith('registration.')&&!enabled())throw new AccountError(503,'not-ready');
+  if(path.startsWith('provider.')&&!identityEnabled())throw new AccountError(503,'not-ready');
   if(path==='identity.resolve.v1'&&!identityEnabled())throw new AccountError(503,'not-ready');
   if(path==='product.link.challenge.v1'&&process.env.COMPANY_LINKS_ENABLED!=='true')throw new AccountError(503,'not-ready');
   if(portalRoutes.includes(path)&&process.env.COMPANY_PORTAL_ENABLED!=='true')throw new AccountError(503,'not-ready');
@@ -121,6 +140,9 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   if(featureRoutes.includes(path)&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
   await throttle(bearer.slice(7));
   const token=bearer.slice(7);
+  if(path==='registration.status.v1'||path==='registration.resend.v1')return res.json(await registration.status(token,path==='registration.resend.v1'));
+  if(path==='provider.google-prepare.v1')return res.json(await providerLinks.prepare(token));
+  if(path==='provider.google-complete.v1')return res.json(await providerLinks.complete(req.body,token));
   const routes={'achievement.share.v1':()=>sharing.create(token,req.body.key),'portal.account.v1':()=>portal.account(token),'portal.mail-action.v1':()=>portal.mailAction(token,req.body.id,req.body.kind),'portal.mail-page-action.v1':()=>portal.mailPageAction(token,req.body.kind,req.body.after),'portal.mail-bulk.v1':()=>portal.mailBulk(token,req.body.ids,req.body.kind),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token,req.body.event||'sign-in',req.body.product||null),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
   const result=path==='portal.features-page.v1'?await portal.featurePage(token,req.body.kind,req.body.after):routes[path]?await routes[path]():path==='identity.basic.v1'?await basic(req.body,bearer.slice(7)):path==='identity.resolve.v1'?await resolve(bearer.slice(7)):path==='membership.prepare.v1'?await membership.prepare(req.body,bearer.slice(7)):await membership.complete(req.body,bearer.slice(7));
   return res.json({version:1,...result});

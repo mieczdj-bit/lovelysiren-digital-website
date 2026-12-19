@@ -1,0 +1,9 @@
+{
+ "emulators":{
+  "auth":{"host":"127.0.0.1","port":19109},
+  "hub":{"host":"127.0.0.1","port":19409},
+  "logging":{"host":"127.0.0.1","port":19459},
+  "ui":{"enabled":false},
+  "singleProjectMode":true
+ }
+}

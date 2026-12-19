@@ -3,6 +3,7 @@
 const nativeOperations=new Set([
  'identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1',
  'product.link.challenge.v1','profile.read.v1','profile.update.v1','policy.accept.v1',
+ 'registration.status.v1','registration.resend.v1','provider.google-prepare.v1','provider.google-complete.v1',
  'account.delete.v1','features.profile.v1','avatar.select.v1','avatar.standard.v1'
 ]);
 export function userTransport({origin,cookie,method,authorization,path,origins}){

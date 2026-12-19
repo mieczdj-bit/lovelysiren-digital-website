@@ -49,7 +49,10 @@ async function show(section){
    });
    button(panel,'Complete verified upgrade',async()=>{if(!grant)throw Error('Link your password first.');await companyClient.completeMembership(grant,email.value,password.value);password.value='';grant=null;await refresh();await show(section);});
   });}
- if(section==='Security and Privacy'){panel.append(el('p','Manage sign-in and policy acceptance through the controlled account flow.'));button(panel,'Delete account',async()=>{if(!confirm('Permanently close this account?'))return;const op=await call('delete',{confirm:true});
+ if(section==='Security and Privacy'){panel.append(el('p','Manage sign-in and policy acceptance through the controlled account flow.'));
+  if(companyClient){const label=el('label','Current password to link Google'),password=el('input');password.type='password';password.autocomplete='current-password';label.append(password);panel.append(label);
+   button(panel,'Link Google account',async()=>{try{await companyClient.linkGoogle(password.value);status.textContent='Google account linked.';}finally{password.value='';}});}
+  button(panel,'Delete account',async()=>{if(!confirm('Permanently close this account?'))return;const op=await call('delete',{confirm:true});
   // Keep recovery authority on this device until the durable operation completes.
   sessionStorage.setItem('pending-account-deletion',JSON.stringify(op));await finishDeletion(op);});}
 }
@@ -65,24 +68,72 @@ for(const s of sections)button(nav,s,()=>show(s));
 document.querySelector('#login').onclick=run(async()=>{await call('login');await websiteEvent('sign-in');await refresh();document.querySelector('#signin').hidden=true;document.querySelector('#app').hidden=false;await show(sections[0]);});
 document.querySelector('#logout').onclick=run(async()=>{if(companyClient)await companyClient.signOut();else await call('logout');state=null;mail=[];document.querySelector('#app').hidden=true;document.querySelector('#signin').hidden=false;});
 if(companyClient){
+ const host=document.querySelector('#signin');
  document.querySelector('#login').hidden=true;document.querySelector('#real-login').hidden=false;
- const enter=async()=>{
-  try{await companyClient.resolve();}catch(e){
-   if(e.code!=='consent-required')throw e;
-   const host=document.querySelector('#signin'),form=el('form'),label=el('label'),check=el('input');
-   check.type='checkbox';check.required=true;label.append(check,document.createTextNode(' I accept the current Website Terms and Privacy Policy.'));
-   for(const [name,url] of [['Website Terms','https://lovelysirendigital.com/terms.html'],['Privacy Policy','https://lovelysirendigital.com/privacy.html']]){
-    const link=el('a',name);link.href=url;link.target='_blank';link.rel='noopener';form.append(link,document.createTextNode(' '));
-   }
-   const submit=el('button','Accept policies');form.append(label,submit);host.append(form);
-   form.onsubmit=e=>{e.preventDefault();void run(async()=>{if(!check.checked)return;await companyClient.acceptPolicies({accepted:true,...companyClient.policyVersions});form.remove();await enter();})();};
-   status.textContent='Review and accept the updated policies to continue.';return;
-  }
-  await websiteEvent('sign-in');await refresh();document.querySelector('#signin').hidden=true;document.querySelector('#app').hidden=false;await show(sections[0]);
- };
- document.querySelector('#google').onclick=run(async()=>{await companyClient.signInGoogle();try{await enter();}catch(e){if(e.code==='missing-company-account'){document.querySelector('#enroll').hidden=false;status.textContent='Complete adult eligibility and policy acceptance.';}else throw e;}});
  const enroll=document.querySelector('#enroll');
- if(enroll)enroll.onsubmit=e=>{e.preventDefault();void run(async()=>{const f=new FormData(enroll);await companyClient.enroll({birthDate:f.get('birthDate'),accepted:f.has('accepted'),...companyClient.policyVersions});enroll.reset();enroll.hidden=true;await enter();})();};
- document.querySelector('#password-login').onsubmit=e=>{e.preventDefault();void run(async()=>{const f=new FormData(e.target);await companyClient.signInPassword(f.get('email'),f.get('password'));e.target.reset();await enter();})();};
- document.querySelector('#reset').onsubmit=e=>{e.preventDefault();void run(async()=>{await companyClient.resetPassword(new FormData(e.target).get('email'));e.target.reset();status.textContent='If the account exists, recovery instructions have been requested.';})();};
+ const enter=async()=>{
+  const user=await companyClient.restore();
+  if(!user)return;
+  if(!user.emailVerified){
+   const result=await companyClient.verification();
+   status.textContent=result.state==='verification-expired'?'Verification expired. Contact support for a new authorized invitation.':'Verify your email, then check verification.';
+   pendingPanel.hidden=false;return;
+  }
+  try{await companyClient.resolve();}catch(e){
+   if(e.code==='missing-company-account'){
+    const token=await user.getIdTokenResult(true);
+    if(token.claims.firebase?.sign_in_provider==='password'){
+     await companyClient.enroll({});
+    }else{enroll.hidden=false;status.textContent='Complete your personal information and policy acceptance.';return;}
+   }else if(e.code==='consent-required'){
+    const form=el('form'),label=el('label','Accept current Terms and Privacy Policy '),check=el('input');
+    check.type='checkbox';check.required=true;label.append(check);form.append(label,el('button','Accept policies'));host.append(form);
+    form.onsubmit=e=>{e.preventDefault();void run(async()=>{await companyClient.acceptPolicies({accepted:true,...companyClient.policyVersions});form.remove();await enter();})();};
+    return;
+   }else throw e;
+  }
+  pendingPanel.hidden=true;enroll.hidden=true;
+  await refresh();document.querySelector('#signin').hidden=true;document.querySelector('#app').hidden=false;await show(sections[0]);
+ };
+ const pendingPanel=el('section');pendingPanel.hidden=true;host.append(pendingPanel);
+ button(pendingPanel,'Check email verification',enter);
+ button(pendingPanel,'Resend verification email',async()=>{await companyClient.verification(true);status.textContent='Verification email requested.';});
+ const form=el('form');form.hidden=true;host.append(form);
+ const fields=[['email','Email','email','email'],['firstName','First name','text','given-name'],
+  ['lastName','Last name','text','family-name'],['birthDate','Date of birth','date','bday'],
+  ['password','Password','password','new-password'],['confirm','Confirm password','password','new-password'],
+  ['invitation','Controlled invitation','text','off']];
+ for(const [name,title,type,autocomplete] of fields){
+  const label=el('label',title),input=el('input');input.name=name;input.type=type;input.autocomplete=autocomplete;input.required=true;
+  if(type==='password'){input.minLength=15;input.maxLength=128;}label.append(input);form.append(label);
+ }
+ const consent=el('label','I accept the Website Terms and Privacy Policy and am at least 18. '),check=el('input');
+ check.type='checkbox';check.name='accepted';check.required=true;consent.append(check);
+ const terms=el('a','Website Terms'),privacy=el('a','Privacy Policy');
+ terms.href='https://lovelysirendigital.com/terms.html';privacy.href='https://lovelysirendigital.com/privacy.html';
+ form.append(consent,terms,document.createTextNode(' · '),privacy,el('button','Register with email'));
+ button(host,'Register with email',async()=>{form.hidden=!form.hidden;});
+ form.onsubmit=e=>{e.preventDefault();void run(async()=>{
+  const f=new FormData(form);if(f.get('password')!==f.get('confirm'))throw Error('Passwords must match.');
+  try{await companyClient.registerPassword({email:f.get('email'),firstName:f.get('firstName'),lastName:f.get('lastName'),
+   birthDate:f.get('birthDate'),password:f.get('password'),invitation:f.get('invitation'),accepted:f.has('accepted'),...companyClient.policyVersions});
+   form.reset();form.hidden=true;await enter();
+  }finally{form.querySelectorAll('[type=password]').forEach(p=>p.value='');}
+ })();};
+ document.querySelector('#google').onclick=run(async()=>{const profile=await companyClient.signInGoogle();
+  if(enroll)for(const key of ['firstName','lastName'])if(profile[key]&&!enroll.elements[key].value)enroll.elements[key].value=profile[key];
+  await enter();});
+ if(enroll)enroll.onsubmit=e=>{e.preventDefault();void run(async()=>{
+  const f=new FormData(enroll);await companyClient.enroll({firstName:f.get('firstName'),lastName:f.get('lastName'),
+   birthDate:f.get('birthDate'),accepted:f.has('accepted'),...companyClient.policyVersions});enroll.reset();await enter();
+ })();};
+ document.querySelector('#password-login').onsubmit=e=>{e.preventDefault();void run(async()=>{
+  const f=new FormData(e.target);try{await companyClient.signInPassword(f.get('email'),f.get('password'));await enter();}
+  finally{e.target.reset();}
+ })();};
+ document.querySelector('#reset').onsubmit=e=>{e.preventDefault();void run(async()=>{
+  await companyClient.resetPassword(new FormData(e.target).get('email'));e.target.reset();
+  status.textContent='If the account exists, recovery instructions have been requested.';
+ })();};
+ void run(enter)();
 }

@@ -33,14 +33,14 @@ copy('staging/customer-portal/portal.js',resolve(customer,'portal.js'));
 let html=readFileSync('staging/customer-portal/index.html','utf8').replaceAll('\r\n','\n')
  .replace('Customer Portal · Local preview','Customer Portal')
  .replace('<h2>Controlled test sign-in</h2><p>This preview uses synthetic accounts only.</p><button id="login">Sign in as test player</button>','<h2>Sign in</h2><button id="login" hidden>Sign in</button>')
- .replace('</section>\n<div id="app"',`<form id="enroll" hidden><h3>Basic Identity</h3><label>Date of birth<input name="birthDate" type="date" autocomplete="bday" required></label>
+ .replace('</section>\n<div id="app"',`<form id="enroll" hidden><h3>Complete your profile</h3><label>First name<input name="firstName" autocomplete="given-name" required maxlength="80"></label><label>Last name<input name="lastName" autocomplete="family-name" required maxlength="80"></label><label>Date of birth<input name="birthDate" type="date" autocomplete="bday" required></label>
 <label><input name="accepted" type="checkbox" required> I am at least 18 and accept the <a href="https://lovelysirendigital.com/terms.html">Website Terms</a> and <a href="https://lovelysirendigital.com/privacy.html">Privacy Policy</a>.</label><button>Complete enrollment</button></form></section>
 <div id="app"`);
 writeFileSync(resolve(customer,'index.html'),html);
 // The SDK bundle is generated locally; only public Firebase web options enter it.
 const customerOrigin=c.customerOrigins[0];
-const entry=`import {createCompanyClient} from '../../staging/company-021c-client.js';
- export const companyClient=createCompanyClient(${JSON.stringify({firebase:publicFirebase,endpoint:customerOrigin+'/api/company',termsVersion:c.policies.termsVersion,privacyVersion:c.policies.privacyVersion})});`;
+const entry=`import {createUniversalClient} from '../../staging/company-009-client.js';
+ export const companyClient=createUniversalClient(${JSON.stringify({firebase:publicFirebase,endpoint:customerOrigin+'/api/company',termsVersion:c.policies.termsVersion,privacyVersion:c.policies.privacyVersion})});`;
 await build({stdin:{contents:entry,resolveDir:out,sourcefile:'customer-entry.js'},bundle:true,format:'esm',platform:'browser',outfile:resolve(customer,'client.js')});
 copy('admin-local/portal.css',resolve(admin,'portal.css'));
 copy('admin-local/portal.js',resolve(admin,'portal.js'));
