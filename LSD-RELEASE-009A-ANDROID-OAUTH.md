@@ -75,6 +75,20 @@ The read-only administrator verification listener was started for the designated
 
 The isolated registration suite passed 5 of 5 cases. The isolated Auth emulator passed the password-first case and skipped Google-first password linking because of the known emulator limitation. The private deployment review remains incomplete pending RTA caller and audience, IAM, isolation, identity and MFA, policy, budget and rollback evidence. No deployment or activation was performed.
 
+## Executive Producer authorization checkpoint
+
+The Executive Producer authorized the company Google provider Web-client safelist addition only after RTA Writer confirmation. The [RTA coordination issue](https://github.com/mieczdj-bit/RoadTripArcade/issues/1) had zero comments and remained open at the 19 December 2026 check. No confirmation was found in connected mail. The change is therefore pending.
+
+A repeat read-only inventory confirmed the company Web client and both RTA OAuth client IDs remain present. The provider API inventory does not establish the external safelist contents. No provider write, IAM change, credential transfer, registration change, user modification, deployment or native sign-in test was performed.
+
+### Procedure once the Writer confirms
+
+1. Record the Writer confirmation and review the exact requested scope. Open the company Firebase Authentication Google provider in the company project. Record the enabled state, company Web client ID, and existing external-client safelist in a secure operator record. Preserve the existing secret without copying it into the record or Git.
+2. Add only the RTA Web OAuth client listed above to the external-client safelist. Preserve existing entries and the company Web client and secret. If the console requires the RTA Android client ID, another permission, or any other configuration change, stop and report the exact requirement for separate authorization.
+3. Save the single approved change. Reopen the provider and verify the new entry, existing entries, enabled state and unchanged company Web client. Record the timestamp and operator reference. Confirm the RTA clients and registrations remain unchanged using the read-only inventory.
+4. If verification fails, remove only the newly added Web entry under the authorized rollback plan and verify the prior state. Keep all existing OAuth clients and registrations intact. Escalate any unexpected difference.
+5. Coordinate the native adapter with the RTA Writer. Run authentication only after separate controlled deployment approval. Public enrollment and Release 009 production services remain disabled.
+
 ## Rollback
 
 Before approval, record the existing company Google provider configuration and the RTA build configuration securely. If the approved safelist change fails, remove only the newly added external client entry and restore the prior app configuration. Revert the proposed RTA code change through its normal review process. Verify existing RTA authentication and services. Keep all OAuth clients, registrations, signing keys and user records intact. Escalate to Firebase support if the supported flow fails.
