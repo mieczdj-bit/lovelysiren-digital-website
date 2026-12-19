@@ -21,9 +21,9 @@ const c=JSON.parse(readFileSync(privatePath,'utf8'));
 // Release 007 authorizes only the initial company Google account.
 if(typeof c.expectedEmail!=='string'||c.expectedEmail.toLowerCase()!=='lovelysirendigital@gmail.com')
  throw Error('Only the designated initial administrator is eligible for Release 007');
-if(typeof c.phone!=='string'||!/^\+[1-9]\d{7,14}$/.test(c.phone)||
+if(apply&&(typeof c.phone!=='string'||!/^\+[1-9]\d{7,14}$/.test(c.phone)||
  typeof c.approvalReference!=='string'||! /^[A-Za-z0-9._-]{8,100}$/.test(c.approvalReference)||
- !Number.isSafeInteger(c.roleExpiresAt)||c.roleExpiresAt<=Date.now()||c.roleExpiresAt>Date.now()+86400000)
+ !Number.isSafeInteger(c.roleExpiresAt)||c.roleExpiresAt<=Date.now()||c.roleExpiresAt>Date.now()+86400000))
  throw Error('Invalid private operator configuration or role expiry (maximum 24 hours)');
 const credential=applicationDefault(),app=initializeApp({projectId:project,credential});
 const auth=getAuth(app),db=getFirestore(app),google=new OAuth2Client();
@@ -32,7 +32,7 @@ const nonce=randomBytes(32).toString('base64url');
 async function config(){
  const token=await credential.getAccessToken();
  const base='https://identitytoolkit.googleapis.com';
- async function get(path){const r=await fetch(base+path,{headers:{Authorization:'Bearer '+token.access_token}});if(!r.ok)throw Error('Identity configuration unavailable');return r.json();}
+ async function get(path){const r=await fetch(base+path,{headers:{Authorization:'Bearer '+token.access_token,'x-goog-user-project':project}});if(!r.ok)throw Error('Identity configuration unavailable');return r.json();}
  const [settings,provider]=await Promise.all([
   get('/admin/v2/projects/'+project+'/config?fields=client.permissions,mfa,blockingFunctions,smsRegionConfig'),
   get('/v2/projects/'+project+'/defaultSupportedIdpConfigs/google.com')]);

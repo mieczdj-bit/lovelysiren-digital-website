@@ -42,9 +42,11 @@ phone was created in this investigation.
    Google ID token for the configured OAuth client. Configure the OAuth web
    client's authorized JavaScript origin `http://localhost:8765` if required,
    with CPO approval. Never enable unrestricted Firebase signup.
-3. Create a private JSON file outside the repository with `expectedEmail`,
-   `phone` (E.164 US number), `approvalReference` and `roleExpiresAt`
-   (Unix milliseconds, at most 24 hours ahead). Use Node 22 and install locked
+3. Create a private JSON file outside the repository with `expectedEmail` set
+   to the designated Gmail address for the read-only dry run. For an approved
+   `--apply` operation also supply `phone` (E.164 US number),
+   `approvalReference` and `roleExpiresAt` (Unix milliseconds, at most
+   24 hours ahead). Use Node 22 and install locked
    functions dependencies with `npm ci --prefix functions`. Run
    `node scripts/bootstrap-admin-007.mjs <private-json-path>` from the repo
    root. Open the displayed localhost URL and select the approved account.

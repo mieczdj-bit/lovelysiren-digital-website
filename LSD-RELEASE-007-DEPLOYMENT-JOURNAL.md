@@ -12,14 +12,24 @@ subject, separate role approval, phone fingerprint and audit record.
 
 Both custom portal URLs returned HTTP 200 with normal TLS verification.
 Their CNAMEs resolve to the expected Firebase Hosting sites. This establishes
-HTTPS reachability, while Firebase's internal certificate and ownership state
-still requires an authenticated Hosting API check.
+HTTPS reachability. Authenticated Hosting API checks returned HOST_ACTIVE,
+OWNERSHIP_ACTIVE and CERT_ACTIVE for both domains. The reported temporary
+certificates expire on 2027-03-18.
 
 Node 22.24.0 and pnpm 11.25.0 were used for locked dependency installation
 and Node regression tests. The local Google Cloud CLI is 596.0.1. Google
 Cloud CLI, ADC and Firebase CLI sign-in are separate operator steps. The
-initial inspection found no local ADC or Firebase CLI account. Live project
-settings and permissions remain unverified until sign-in completes.
+initial inspection found no local ADC or Firebase CLI account. The operator
+subsequently signed in to Google Cloud and ADC as the designated Gmail account.
+ADC verified project `lovelysirendigital-4efeb` (338166736333). The local ADC
+quota project was set to the company project. Firebase CLI `apps:list` succeeded
+using ADC, although `login:list` still reports no separate CLI account.
+
+Live Identity Platform reads confirmed Google enabled, SMS MFA enabled for
+US, the blocking guard configured, both custom domains authorized, and
+client signup and deletion disabled. All four functions reported ACTIVE
+with administrator and public enrollment gates false. The bootstrap's
+direct Identity Toolkit requests now include the company quota project.
 
 No cloud settings, roles, billing, DNS, deployments or RTA resources were
 changed in this recovery pass. Keep the administrator backend and public
