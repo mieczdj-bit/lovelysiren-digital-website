@@ -40,6 +40,6 @@ Payloads and ownership checks remain as documented in Release 008. Product linki
 
 ## Writer configuration and acceptance
 
-Register the Android package and signing fingerprints in the company project only after approval. Obtain the matching public Firebase configuration and company web OAuth client ID. Use Credential Manager with Firebase Auth. Configure email/password, verification and reset action handling. Confirm provider linking on supported Android SDK versions and test recent authentication.
+Follow the [Release 009A OAuth resolution](../LSD-RELEASE-009A-ANDROID-OAUTH.md). Preserve the RTA Android OAuth client and both registrations. The proposed native Google token audience is the RTA Web client, safelisted in company Auth after approval. Keep RTA as the default Firebase configuration and initialize a separate named company Auth instance. Exchange the native Google credential into that instance. Configure company email/password, verification and reset action handling. Confirm provider linking and recent authentication on supported devices.
 
 Provide the backend service email, numeric subject, runtime environment, proposed audience and keyless invocation plan. Supply approved SKU, game, statistic and achievement definitions plus Play verification and refund handling. Coordinate controlled identities, guest linking and cross-device acceptance with the Producer and CPO. No direct company database access is needed.
