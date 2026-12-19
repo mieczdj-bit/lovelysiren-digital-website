@@ -9,7 +9,7 @@ function audience(s){
  try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&
   origin(u.origin)&&!s.endsWith('/');}catch{return false;}
 }
-export function validateReleaseConfig(c,{adminOnly=false}={}){
+export function validateReleaseConfig(c,{adminOnly=false,playerIdentityOnly=false}={}){
  const errors=[],check=(ok,msg)=>{if(!ok)errors.push(msg);};
  if(!c||typeof c!=='object'||Array.isArray(c))return ['Configuration object required'];
  check(c.projectId==='lovelysirendigital-4efeb','Unexpected company project');
@@ -34,7 +34,7 @@ export function validateReleaseConfig(c,{adminOnly=false}={}){
  const callers=c.serviceCallers;
  // Administrator-only testing has no dependency on an RTA service identity.
  // An empty allowlist remains closed at the trusted-service boundary.
- const noCallers=adminOnly&&c.serviceAudience===null&&Array.isArray(callers)&&callers.length===0;
+ const noCallers=(adminOnly||playerIdentityOnly)&&c.serviceAudience===null&&Array.isArray(callers)&&callers.length===0;
  check(noCallers||audience(c.serviceAudience),'Exact HTTPS service audience required');
  check(noCallers||Array.isArray(callers)&&callers.length>0&&callers.every(x=>x&&/^\d{6,30}$/.test(x.subject||'')&&typeof x.email==='string'&&/^[a-z][a-z0-9-]+@[a-z0-9.-]+\.iam\.gserviceaccount\.com$/.test(x.email)&&/^[a-z0-9-]{1,40}$/.test(x.product||''))&&new Set(callers.map(x=>x?.subject)).size===callers.length,'Reviewed unique service callers required');
  check(c.gates&&Object.keys(c.gates).length===GATES.length&&GATES.every(k=>c.gates[k]===false),'Initial release gates must all be false');
@@ -49,7 +49,8 @@ export function validateRuntimeActivation(env, now=Date.now()){
  if(!requested.length)return [];
  let c;try{c=JSON.parse(env.COMPANY_RELEASE_CONFIG||'');}catch{return ['Reviewed release configuration required'];}
  const adminOnly=requested.length===1&&requested[0]==='COMPANY_ADMIN_ENABLED';
- const errors=validateReleaseConfig(c,{adminOnly});
+ const playerIdentityOnly=requested.every(k=>['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED'].includes(k));
+ const errors=validateReleaseConfig(c,{adminOnly,playerIdentityOnly});
  const dependencies={
   COMPANY_PUBLIC_ENROLLMENT_ENABLED:['BASIC_IDENTITY_ENABLED'],
   COMPANY_LIFECYCLE_ENABLED:['COMPANY_IDENTITY_ENABLED'],

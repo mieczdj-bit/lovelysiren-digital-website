@@ -28,6 +28,7 @@ import {createServiceAuthorizer} from './identity-service-auth.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
 import {validateRuntimeActivation} from './release-configuration.js';
+import {userTransport} from './user-transport.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
 const activationValid=()=>local||validateRuntimeActivation(process.env).length===0;
@@ -97,8 +98,11 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   if(!identityEnabled()&&!enabled())throw new AccountError(503,'not-ready');
   let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
   const origin=req.get('Origin');
-  if(!Array.isArray(origins)||!origins.includes(origin))throw new AccountError(403,'not-authorized');
-  res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Content-Type, Authorization');res.set('Access-Control-Allow-Methods','POST, OPTIONS');
+  const transport=userTransport({origin,cookie:req.get('Cookie'),method:req.method,authorization:req.get('Authorization'),path,origins});
+  if(!transport)throw new AccountError(403,'not-authorized');
+  if(transport==='browser'){
+   res.set('Access-Control-Allow-Origin',origin);res.set('Vary','Origin');res.set('Access-Control-Allow-Headers','Content-Type, Authorization');res.set('Access-Control-Allow-Methods','POST, OPTIONS');
+  }
   if(req.method==='OPTIONS')return res.status(204).send('');
   if(req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(400,'invalid-input');
   const bearer=req.get('Authorization')||'';

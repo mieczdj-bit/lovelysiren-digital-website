@@ -42,6 +42,12 @@ test('admin-only activation does not require or authorize a game service caller'
   COMPANY_ADMIN_ORIGIN:c.adminOrigin,BASIC_IDENTITY_ORIGINS:JSON.stringify(c.customerOrigins),COMPANY_PUBLIC_ORIGINS:JSON.stringify(c.publicOrigins),IDENTITY_SERVICE_CALLERS:'[]'};
  assert.ok(validateReleaseConfig(c).length);
  assert.deepEqual(validateRuntimeActivation(env,100),[]);
+ const player={...env,COMPANY_ADMIN_ENABLED:'false',BASIC_IDENTITY_ENABLED:'true',COMPANY_IDENTITY_ENABLED:'true',
+  COMPANY_RELEASE_CONFIG:JSON.stringify({...c,activationAuthorization:{reference:'approval-008',expiresAt:200,
+   gates:['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_FEATURES_ENABLED']}})};
+ assert.deepEqual(validateRuntimeActivation({...player,COMPANY_LIFECYCLE_ENABLED:'true'},100),[]);
+ assert.ok(validateRuntimeActivation({...player,COMPANY_FEATURES_ENABLED:'true'},100).length);
+ assert.ok(validateRuntimeActivation({...player,COMPANY_PUBLIC_ENROLLMENT_ENABLED:'true'},100).length);
  assert.ok(validateRuntimeActivation({...env,COMPANY_FEATURES_ENABLED:'true',COMPANY_IDENTITY_ENABLED:'true'},100).length);
  assert.ok(validateRuntimeActivation(env,200).length);
 });
