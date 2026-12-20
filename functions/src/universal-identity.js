@@ -68,6 +68,13 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
     }
    }
    if(permit?.purpose==='disposable-test'&&permit.emailEnrollment){
+    if(a.provider==='google.com'){
+     if(permit.provider!=='google.com'||permit.expiresAt<=clock())fail(403,'verification-expired');
+     tx.create(firestore.doc('companyUidTestPermits/'+a.uidKey),{enabled:true,purpose:'disposable-test',
+      expiresAt:permit.expiresAt,approvalReference:permit.approvalReference,lsid:candidate});
+     tx.update(firestore.doc('controlledEnrollmentEmails/'+identityHash(a.email.toLowerCase())),
+      {state:'consumed',uid:a.uid,lsid:candidate,subjectKey,consumedAt:clock()});
+    }else{
     const emailKey=identityHash(a.email.toLowerCase()),pendingRef=firestore.doc('pendingCustomerRegistrations/'+emailKey);
     const pending=(await tx.get(pendingRef)).data();
     if(!pending?.inviteKey||!/^[a-f0-9]{64}$/.test(pending.inviteKey)||permit.expiresAt<=clock())
@@ -76,6 +83,7 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
      expiresAt:permit.expiresAt,approvalReference:permit.approvalReference,lsid:candidate});
     tx.update(pendingRef,{state:'consumed',uid:a.uid,lsid:candidate,consumedAt:clock()});
     tx.update(firestore.doc('registrationInvitations/'+pending.inviteKey),{state:'consumed'});
+    }
    }
    const at=clock(),record={lovelySirenId:candidate,firebaseUid:a.uid,subjectKey,state:'active',companyUsername:name,
     displayName,membership:'basic',registrationMethod:a.provider==='google.com'?'google':'password',createdAt:at,ageCategory:'adult',

@@ -51,8 +51,9 @@ export async function readPrincipalPermit(tx,db,a,anchor,now=Date.now(),{allowEm
  if(subjectPermit)return subjectPermit;
  if(allowEmailEnrollment&&!anchor&&a.provider==='google.com'&&a.email&&a.googleKey){
   const p=(await tx.get(db.doc('controlledEnrollmentEmails/'+identityHash(a.email.toLowerCase())))).data();
-  if(p?.enabled===true&&p.state==='available'&&p.purpose==='permanent-player'&&
-   Number.isSafeInteger(p.expiresAt)&&p.expiresAt>now&&typeof p.approvalReference==='string'&&
+  const disposable=p?.purpose==='disposable-test'&&p.provider==='google.com'&&p.approvalReference==='LSD-RELEASE-012B';
+  if(p?.enabled===true&&p.state==='available'&&(p.purpose==='permanent-player'||disposable)&&
+   Number.isSafeInteger(p.expiresAt)&&p.expiresAt>now&&(!disposable||p.expiresAt<=now+86400000)&&typeof p.approvalReference==='string'&&
    /^[A-Za-z0-9._-]{8,100}$/.test(p.approvalReference))
    return {...p,emailEnrollment:true};
  }

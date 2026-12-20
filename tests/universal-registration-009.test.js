@@ -9,6 +9,7 @@ import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
 import {createProviderLinking} from '../functions/src/provider-linking.js';
 import {createMembershipUpgrade} from '../functions/src/membership-upgrade.js';
 import {identityHash,uidIdentityKey} from '../functions/src/company-principal.js';
+import {controlledSignupAllowed} from '../functions/src/controlled-signup-policy.js';
 
 process.env.FUNCTIONS_EMULATOR='true';
 const projectId='lovelysirendigital-4efeb',now=Date.parse('2026-12-19T12:00:00Z');
@@ -110,6 +111,26 @@ test('verified Google customer consumes only its approved email permit at initia
  const result=await f.initialize({firstName:'Test',lastName:'Player',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'},token);
  assert.equal(f.data.get(key).state,'consumed');
  assert.equal(f.data.get('companyControlledAccounts/'+uidIdentityKey(projectId,user.uid)).lsid,result.lovelySirenId);
+});
+
+test('disposable Google enrollment remains scoped and never creates a permanent account grant',async()=>{
+ const f=fixture(),email='disposable-google@example.test',key='controlledEnrollmentEmails/'+identityHash(email);
+ const permit={enabled:true,state:'available',purpose:'disposable-test',provider:'google.com',
+  signupUntil:now+600000,expiresAt:now+3600000,approvalReference:'LSD-RELEASE-012B'};
+ const guard=p=>controlledSignupAllowed({provider:'google.com',emailVerified:true,mode:'controlled-test',
+  emailPermit:p,playerEnabled:true,adminEnabled:false,now});
+ assert.equal(guard(permit),true);
+ for(const p of [{...permit,provider:'password'},{...permit,signupUntil:now-1},
+  {...permit,approvalReference:'unapproved'},{...permit,expiresAt:now+90000000}])assert.equal(guard(p),false);
+ f.data.set(key,permit);
+ const user=await f.auth.createUser({uid:'disposable-google',email,emailVerified:true});
+ user.providerData=[{providerId:'google.com',uid:'12345678901234567890'}];
+ const result=await f.initialize({firstName:'Test',lastName:'Player',birthDate:'1990-01-01',
+  accepted:true,termsVersion:'v1',privacyVersion:'v2'},user.uid+'|google.com');
+ assert.equal(f.data.get(key).state,'consumed');
+ const uidKey=uidIdentityKey(projectId,user.uid);
+ assert.equal(f.data.get('companyUidTestPermits/'+uidKey).lsid,result.lovelySirenId);
+ assert.equal(f.data.has('companyControlledAccounts/'+uidKey),false);
 });
 
 test('customer profile provides standard avatars and rejects unavailable avatars without changing identity',async()=>{
