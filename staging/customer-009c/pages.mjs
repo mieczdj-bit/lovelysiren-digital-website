@@ -26,7 +26,8 @@ export const pages={
  'settings.html':`<h1>Account Settings</h1><form id="display">${field('displayName','Display name','text','maxlength="40"')}<button class="account-primary">Save</button></form>
  <fieldset id="avatar" class="avatar-gallery" hidden><legend>Choose your avatar</legend><p>Choose a picture to save it as your avatar.</p>
  <div id="avatar-options" class="avatar-gallery-grid"></div><p id="avatar-status" role="status" aria-live="polite"></p></fieldset>
- <form id="upgrade" hidden><h2>Full membership</h2><label><input name="accepted" type="checkbox" required> Accept the current membership policies</label>
+ <form id="upgrade" hidden><h2>Full membership</h2><label><input name="accepted" type="checkbox" required aria-describedby="membership-policy-links"> Accept the current membership policies</label>
+ <p id="membership-policy-links"><a href="https://lovelysirendigital.com/terms.html" target="_blank" rel="noopener noreferrer">Review Terms</a> · <a href="https://lovelysirendigital.com/privacy.html" target="_blank" rel="noopener noreferrer">Review Privacy Policy</a> (opens in a new tab)</p>
  ${field('upgradeEmail','Account email','email','autocomplete="username"')}${field('upgradePassword','Password','password','autocomplete="current-password" minlength="15"')}
  <button class="account-primary">Upgrade</button></form><button id="logout">Sign Out</button>${message}`,
  'forgot-password.html':`<h1>Reset Password</h1><form id="reset">${field('email','Email address','email','autocomplete="email"')}<button class="account-primary">Send reset email</button></form>${message}`
