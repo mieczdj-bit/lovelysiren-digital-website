@@ -8,13 +8,17 @@ const assert=require('node:assert/strict');
   let user='first',release;
   const call=async(route,body)=>{
    const captured=user;
-   if(route==='portal.account.v1'){
+   if(route==='customer.ecosystem-read.v1'&&body.section==='summary'){
     if(captured==='slow')await new Promise(r=>release=r);
-    if(captured==='blocked')throw Error();
+    if(captured==='blocked'||captured==='profile-only')throw Error();
     return {balance:captured==='first'?12:34,ownedAvatars:[{id:'cartoon-1'}],selectedAvatarId:'cartoon-1',
       catalog:{avatars:[{id:'cartoon-1',artwork:'cartoon-1.webp'}]},products:[{id:'road-trip-arcade',serviceId:'rta',name:'Road Trip Arcade'}]};
    }
-   if(body.kind==='statistics')return {items:[],next:null};
+   if(route==='profile.read.v1'){
+    if(captured==='profile-only')return {displayName:'Synthetic profile',selectedAvatarId:'cartoon-2',avatars:[{id:'cartoon-2',label:'Portrait 2'}]};
+    throw Error('Unavailable');
+   }
+   if(body.section==='statistics')return {items:[],next:null};
    return body.after?{items:[{title:'Second',gameId:'bingo',productName:'Road Trip Arcade',points:5}],next:null}:
     {items:[{title:captured==='first'?'First':'Other',gameId:'bingo',productName:'Road Trip Arcade',points:10,artwork:'javascript:alert(1)',completedAt:1700000000000}],next:'cursor'};
   };
@@ -34,6 +38,8 @@ const assert=require('node:assert/strict');
   await page.evaluate(()=>window.switchUser('second'));await page.getByText('34 Pearls').waitFor();
   await page.evaluate(()=>window.release());await page.waitForTimeout(100);
   assert.equal(await page.getByText('12 Pearls').count(),0);
+  await page.evaluate(()=>window.switchUser('profile-only'));await page.getByText('Synthetic profile').waitFor();
+  await page.getByText('Currently selected').waitFor();await page.getByText(/Ecosystem records are unavailable/).waitFor();
   await page.evaluate(()=>window.switchUser('blocked'));await page.getByText(/unavailable right now/).waitFor();
   assert.equal(await page.getByText('34 Pearls').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

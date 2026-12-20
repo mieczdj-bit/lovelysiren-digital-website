@@ -21,11 +21,19 @@ function picture(parent,name){const path=artworkPath(name);if(!path)return;const
 function section(root,title){const s=element('section');s.append(element('h2',title));root.append(s);return s;}
 function card(parent,title,art){const c=element('article');c.className='ecosystem-card';picture(c,art);c.append(element('h3',title));parent.append(c);return c;}
 export function renderOverview(root,state){
+ if(state.displayName||state.companyUsername){const p=section(root,'Account');p.append(element('p',state.displayName||state.companyUsername));}
  const s=section(root,'Siren’s Pearls');s.append(element('p',state.balance==null?'Balance unavailable':`${state.balance} Pearls`));
- const a=section(root,'Owned avatars'),catalog=new Map((state.catalog?.avatars||[]).map(v=>[v.id,v]));
- if(!state.ownedAvatars?.length)a.append(element('p','No owned avatars to display yet.'));
+ const a=section(root,state.availableStandardAvatars?'Standard avatars':'Owned avatars'),catalog=new Map((state.catalog?.avatars||[]).map(v=>[v.id,v]));
+ if(!state.availableStandardAvatars&&!state.ownedAvatars?.length)a.append(element('p','No owned avatars to display yet.'));
  const grid=element('div');grid.className='ecosystem-grid';a.append(grid);
  for(const owned of state.ownedAvatars||[]){const v=catalog.get(owned.id);const c=card(grid,v?.name||pretty(owned.id),v?.artwork);if(state.selectedAvatarId===owned.id)c.append(element('p','Currently selected'));}
+ if(state.availableStandardAvatars){
+  a.append(element('p','Standard avatars available to select'));
+  for(const v of state.availableStandardAvatars){const c=card(grid,v.label||pretty(v.id),'cartoon-'+v.id.replace(/^cartoon-/,'')+'.webp');
+   if(state.selectedAvatarId===v.id)c.append(element('p','Currently selected'));}
+ }
+ if(state.selectedAvatarId&&!state.availableStandardAvatars&&!state.ownedAvatars?.some(a=>a.id===state.selectedAvatarId))
+  a.append(element('p','Selected avatar: '+pretty(state.selectedAvatarId)));
  const link=element('a','Manage avatar in account settings');link.href='/account/settings.html';a.append(link);
 }
 export function renderAchievements(root,items,products){
