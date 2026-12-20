@@ -29,6 +29,15 @@ export const pages={
  <form id="upgrade" hidden><h2>Full membership</h2><label><input name="accepted" type="checkbox" required aria-describedby="membership-policy-links"> Accept the current membership policies</label>
  <p id="membership-policy-links"><a href="https://lovelysirendigital.com/terms.html" target="_blank" rel="noopener noreferrer">Review Terms</a> · <a href="https://lovelysirendigital.com/privacy.html" target="_blank" rel="noopener noreferrer">Review Privacy Policy</a> (opens in a new tab)</p>
  ${field('upgradeEmail','Account email','email','autocomplete="username"')}${field('upgradePassword','Password','password','autocomplete="current-password" minlength="15"')}
- <button class="account-primary">Upgrade</button></form><button id="logout">Sign Out</button>${message}`,
+ <button class="account-primary">Upgrade</button></form>
+ <section id="delete-section" hidden><h2>Delete your company account</h2>
+ <p>This permanently removes your LovelySiren account and associated eligible company data. Game data and purchases may have separate retention requirements.</p>
+ <p><a href="https://lovelysirendigital.com/delete-account.html">Read account deletion information</a></p>
+ <form id="delete-form"><div id="delete-password-field" hidden>${field('deletePassword','Confirm current password','password','autocomplete="current-password" disabled')}</div>
+ <label><input type="checkbox" id="delete-confirm" required> I understand this action is permanent.</label>
+ <button class="account-primary">Confirm account deletion</button></form></section>
+ <section id="delete-recovery" hidden><h2>Finish account deletion</h2><p>Keep this tab open until deletion is complete.</p>
+ <button id="delete-retry" type="button" class="account-primary">Continue deletion</button></section>
+ <button id="logout">Sign Out</button>${message}`,
  'forgot-password.html':`<h1>Reset Password</h1><form id="reset">${field('email','Email address','email','autocomplete="email"')}<button class="account-primary">Send reset email</button></form>${message}`
 };

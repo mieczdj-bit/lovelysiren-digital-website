@@ -67,6 +67,15 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
      else tx.set(enrollment,{state:'consumed',uid:a.uid,subjectKey,consumedAt:clock(),lsid:candidate,expiresAt:clock()+86400000});
     }
    }
+   if(permit.emailEnrollment&&permit.purpose==='disposable-acceptance'){
+    const uidPermit=firestore.doc('companyUidTestPermits/'+a.uidKey);
+    tx.create(uidPermit,{enabled:true,purpose:'disposable-acceptance',expiresAt:permit.expiresAt,
+     approvalReference:permit.approvalReference,lsid:candidate});
+    tx.create(firestore.collection('accountEnrollmentAudit').doc(),{action:'disposable-account-initialized',
+     uid:a.uid,lsid:candidate,reference:permit.approvalReference,at:clock()});
+    tx.set(firestore.doc('pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase())),
+     {state:'consumed',uid:a.uid,lsid:candidate,expiresAt:clock()+86400000});
+   }
    const at=clock(),record={lovelySirenId:candidate,firebaseUid:a.uid,subjectKey,state:'active',companyUsername:name,
     displayName,membership:'basic',registrationMethod:a.provider==='google.com'?'google':'password',createdAt:at,ageCategory:'adult',
     policyAcceptance:{termsVersion:docs.terms.version,termsSha256:docs.terms.sha256,privacyVersion:docs.privacy.version,privacySha256:docs.privacy.sha256,acceptedAt:at}};
@@ -76,10 +85,13 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
     const binding={firebaseUid:a.uid,lovelySirenId:candidate,state:'active'};
     if(reEnroll)tx.set(googleRef,binding);else tx.create(googleRef,binding);
    }
-   tx.create(firestore.doc('companyPrivateProfiles/'+candidate),personal);
+   // The birth date is used to verify eligibility and must not be retained in
+   // the permanent profile. Temporary enrollment data is removed on completion.
+   tx.create(firestore.doc('companyPrivateProfiles/'+candidate),{firstName:personal.firstName,lastName:personal.lastName});
    tx.create(firestore.doc('policyAcceptances/'+identityHash(a.uid+':'+docs.terms.sha256+':'+docs.privacy.sha256)),{...record.policyAcceptance,lsid:candidate});
    tx.create(firestore.doc('companyAvatarInventory/'+candidate),{owned:{'cartoon-1':{kind:'standard'}}});
-   if(a.provider==='password'&&!permit.emailEnrollment)tx.update(firestore.doc('pendingCompanyRegistrations/'+a.uidKey),{state:'active',lovelySirenId:candidate,verifiedAt:at});
+   if(a.provider==='password'&&!permit.emailEnrollment)tx.set(firestore.doc('pendingCompanyRegistrations/'+a.uidKey),
+    {uid:a.uid,state:'active',lovelySirenId:candidate,verifiedAt:at,expiresAt:at+86400000});
    return {lovelySirenId:candidate,membership:'basic',created:true};
   });
  };

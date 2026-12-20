@@ -24,9 +24,10 @@ export function createCustomerRegistration({firestore,enabled=()=>false,clock=Da
   return firestore.runTransaction(async tx=>{
    const [control,i,prior]=await tx.getAll(firestore.doc('accountControls/basicIdentity'),invite,pending);
    const c=control.data(),p=i.data(),old=prior.data();
-   if(enrollmentMode(c)!=='controlled-test'||p?.enabled!==true||p.purpose!=='play-reviewer'||
+   if(enrollmentMode(c)!=='controlled-test'||p?.enabled!==true||!['play-reviewer','disposable-acceptance'].includes(p.purpose)||
     p.emailHash!==identityHash(email)||!Number.isSafeInteger(p.expiresAt)||p.expiresAt<=clock()||
     !Number.isSafeInteger(p.permitExpiresAt)||p.permitExpiresAt<p.expiresAt||p.permitExpiresAt>clock()+90*86400000||
+    p.purpose==='disposable-acceptance'&&p.permitExpiresAt>clock()+86400000||
     !/^[A-Za-z0-9._-]{8,100}$/.test(p.approvalReference||'')||!['available','reserved'].includes(p.state))
     fail(403,'registration-denied');
    const docs=publishedPolicies(c.policy,clock());
@@ -34,7 +35,7 @@ export function createCustomerRegistration({firestore,enabled=()=>false,clock=Da
    const inviteKey=identityHash(input.invitation);
    if(old&&(old.inviteKey!==inviteKey||old.state!=='prepared'||old.expiresAt<=clock()))fail(409,'registration-conflict');
    if(!old){
-    tx.create(pending,{...personal,inviteKey,state:'prepared',expiresAt:p.expiresAt,permitExpiresAt:p.permitExpiresAt,
+    tx.create(pending,{...personal,inviteKey,purpose:p.purpose,state:'prepared',expiresAt:p.expiresAt,permitExpiresAt:p.permitExpiresAt,
      approvalReference:p.approvalReference,accepted:true,termsVersion:docs.terms.version,privacyVersion:docs.privacy.version});
     tx.update(invite,{state:'reserved'});
    }

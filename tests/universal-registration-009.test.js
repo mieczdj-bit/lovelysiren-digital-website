@@ -18,18 +18,24 @@ const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',
  privacy:{kind:'website-privacy',status:'test-fixture',version:'v2',effectiveDate:'2026-01-01',sha256:'b'.repeat(64),url:'https://example.test/privacy'}}};
 function fixture(){
  const data=new Map([['accountControls/basicIdentity',{enabled:true,mode:'controlled-test',policy}]]);
- const ref=path=>({path});
+ const ref=path=>({path,async get(){return snap(this);}});
  const snap=r=>({ref:r,exists:data.has(r.path),data:()=>structuredClone(data.get(r.path))});
  let queue=Promise.resolve();
- const db={doc:ref,collection:name=>({doc:()=>ref(name+'/'+randomBytes(8).toString('hex'))}),
+ const query=(name,field,value,max)=>({query:true,name,field,value,max,
+  limit(n){return query(name,field,value,n);}});
+ const db={doc:ref,collection:name=>({doc:()=>ref(name+'/'+randomBytes(8).toString('hex')),
+  where:(field,op,value)=>query(name,field,value)}),
   runTransaction(fn){const op=queue.then(async()=>{
-   const writes=[];const tx={get:async r=>snap(r),getAll:async(...rs)=>rs.map(snap),
-    create:(r,v)=>writes.push(['create',r,v]),set:(r,v)=>writes.push(['set',r,v]),update:(r,v)=>writes.push(['update',r,v])};
+   const writes=[];const read=r=>r.query?{docs:[...data.keys()].filter(k=>k.startsWith(r.name+'/')&&
+    r.field.split('.').reduce((v,k)=>v?.[k],data.get(k))===r.value).slice(0,r.max||200).map(k=>snap(ref(k))),
+    get size(){return this.docs.length;}}:snap(r);
+   const tx={get:async r=>read(r),getAll:async(...rs)=>rs.map(snap),
+    create:(r,v)=>writes.push(['create',r,v]),set:(r,v)=>writes.push(['set',r,v]),update:(r,v)=>writes.push(['update',r,v]),delete:r=>writes.push(['delete',r])};
    const result=await fn(tx);
    for(const [kind,r,v] of writes){
     if(kind==='create'&&data.has(r.path))throw Error('duplicate');
     if(kind==='update'&&!data.has(r.path))throw Error('missing');
-    data.set(r.path,kind==='update'?{...data.get(r.path),...v}:v);
+    if(kind==='delete')data.delete(r.path);else data.set(r.path,kind==='update'?{...data.get(r.path),...v}:v);
    }return result;
   });queue=op.catch(()=>{});return op;}};
  const users=new Map();
@@ -37,6 +43,7 @@ function fixture(){
   async createUser({uid,email,emailVerified}){if([...users.values()].some(u=>u.email===email))throw Error('duplicate');
    const u={uid,email,emailVerified,providerData:[{providerId:'password'}]};users.set(uid,u);return u;},
   async getUser(uid){return users.get(uid);},
+  async deleteUser(uid){users.delete(uid);},
   async verifyIdToken(token){const [uid,provider]=token.split('|'),u=users.get(uid);
    return {uid,sub:uid,aud:projectId,iss:'https://securetoken.google.com/'+projectId,email:u.email,
     email_verified:u.emailVerified,auth_time:now/1000,firebase:{sign_in_provider:provider,
@@ -155,6 +162,63 @@ test('expired verification and protected permanent account deletion fail closed'
  const pending=f.data.get('pendingCompanyRegistrations/'+uidIdentityKey(projectId,user.uid));
  pending.state='pendingVerification';pending.expiresAt=now-1;user.emailVerified=false;
  assert.equal((await f.registration.status(token)).state,'verification-expired');
+});
+
+test('permanent profile retains eligibility without retaining birth date',async()=>{
+ const f=fixture(),{user,token}=await register(f);user.emailVerified=true;
+ const {lovelySirenId}=await f.initialize({},token);
+ assert.deepEqual(f.data.get('companyPrivateProfiles/'+lovelySirenId),{firstName:'Test',lastName:'Player'});
+ assert.equal(f.data.get('lovelySirenIdentities/'+lovelySirenId).ageCategory,'adult');
+ assert.equal('birthDate' in f.data.get('pendingCompanyRegistrations/'+uidIdentityKey(projectId,user.uid)),false);
+});
+
+test('disposable deletion fences, completes and preserves unrelated identities',async()=>{
+ const f=fixture(),{user,token}=await register(f);user.emailVerified=true;
+ const {lovelySirenId}=await f.initialize({},token);
+ const lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
+ f.data.set('lovelySirenIdentities/other',{state:'active'});
+ assert.equal((await lifecycle.readProfile({},token)).deletionAllowed,true);
+ const op=await lifecycle.deleteAccount({confirm:true},token);
+ assert.equal(f.data.get('lovelySirenIdentities/'+lovelySirenId).state,'closing');
+ await assert.rejects(()=>lifecycle.resumeDeletion({operationId:op.operationId,secret:'x'.repeat(43)}),e=>e.code==='invalid-operation');
+ let result;
+ for(let i=0;i<30;i++){result=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(result.state==='completed')break;}
+ assert.equal(result.state,'completed');assert.equal(f.users.has(user.uid),false);
+ assert.equal(f.data.get('lovelySirenIdentities/'+lovelySirenId).state,'deleted');
+ assert.equal(f.data.has('companyPrivateProfiles/'+lovelySirenId),false);
+ assert.equal(f.data.get('lovelySirenIdentities/other').state,'active');
+ assert.equal((await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret})).state,'completed');
+});
+
+test('administrator protection is checked before fencing and again before Auth deletion',async()=>{
+ const f=fixture(),{user,token}=await register(f);user.emailVerified=true;
+ const {lovelySirenId}=await f.initialize({},token),lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
+ f.data.set('adminPermissions/'+user.uid,{enabled:true});
+ assert.equal((await lifecycle.readProfile({},token)).deletionAllowed,false);
+ await assert.rejects(()=>lifecycle.deleteAccount({confirm:true},token),e=>e.code==='controlled-player-protected');
+ f.data.delete('adminPermissions/'+user.uid);
+ const op=await lifecycle.deleteAccount({confirm:true},token);
+ f.data.set('adminPermissions/'+user.uid,{enabled:true});
+ await assert.rejects(()=>lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret}),e=>e.code==='controlled-player-protected');
+ assert.equal(f.users.has(user.uid),true);
+ assert.equal(f.data.get('lovelySirenIdentities/'+lovelySirenId).state,'closing');
+});
+
+test('disposable customer invitation creates a temporary permit and permits complete deletion',async()=>{
+ const f=fixture(),invitation=randomBytes(32).toString('base64url');
+ f.data.set('registrationInvitations/'+identityHash(invitation),{enabled:true,state:'available',purpose:'disposable-acceptance',
+  emailHash:identityHash(fields.email),expiresAt:now+3600000,permitExpiresAt:now+7200000,approvalReference:'disposable-test-011'});
+ const prepare=createCustomerRegistration({firestore:f.db,enabled:()=>true,clock:()=>now});
+ const {password,...input}=fields;
+ await prepare({...input,invitation},'ip');
+ const user=await f.auth.createUser({uid:'disposable-user',email:fields.email,emailVerified:true}),token=user.uid+'|password';
+ const {lovelySirenId}=await f.initialize({},token);
+ assert.equal(f.data.has('companyControlledAccounts/'+uidIdentityKey(projectId,user.uid)),false);
+ assert.equal(f.data.get('companyUidTestPermits/'+uidIdentityKey(projectId,user.uid)).purpose,'disposable-acceptance');
+ const lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
+ const op=await lifecycle.deleteAccount({confirm:true},token);let result;
+ for(let i=0;i<30;i++){result=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(result.state==='completed')break;}
+ assert.equal(result.state,'completed');assert.equal(f.data.get('lovelySirenIdentities/'+lovelySirenId).state,'deleted');
 });
 test('invalid fields, unapproved invitations and wrong-project tokens are rejected',async()=>{
  const f=fixture(),invitation=randomBytes(32).toString('base64url');

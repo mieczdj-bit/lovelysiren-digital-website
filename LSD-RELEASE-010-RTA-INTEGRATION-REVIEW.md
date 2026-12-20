@@ -1,6 +1,14 @@
 # Release 010 — RTA integration review
 
-Preparation checkpoint, 20 December 2026. Release 009C remains operational.
+## Release 011 coordination update
+
+RTA Writer responded in [OAuth issue 1](https://github.com/mieczdj-bit/RoadTripArcade/issues/1#issuecomment-7891268814) and [integration issue 2](https://github.com/mieczdj-bit/RoadTripArcade/issues/2#issuecomment-7891273160), referencing RTA commit `6882c8e7241edd32cbcfa191e2814d53fa7793ae`. The [RTA handoff](https://github.com/mieczdj-bit/RoadTripArcade/blob/6882c8e7241edd32cbcfa191e2814d53fa7793ae/RTA_RELEASE_010_INTEGRATION_HANDOFF.md) confirms the native adapter and debug Web audience. The Play-signed audience and certificates remain unverified. The Web-only safelist is the proposed change, with both existing registrations preserved. Confirm the controlled acceptance scope before changing the provider.
+
+The Writer supplied premium enforcement locations, proposed SKU mappings and 18 achievement/stat mappings. The proposed aliases are `rta.base-content` and `rta.theme-holiday`. The attached runtime email and numeric subject remain unverified, as do production keyless token evidence and launch attestation. Company catalog and reviewer scopes require approval. Reviewer access is online, expires and fails closed, with no purchase records. No integration settings or gates changed during Release 011.
+
+The sections below preserve the earlier preparation evidence and acceptance plan.
+
+Original preparation checkpoint, 20 December 2026. Release 009C remains operational.
 The Executive Producer confirmed second-device login for both customer accounts.
 Both results are recorded as PASS in the [009C acceptance record](LSD-RELEASE-009C-ACTIVATION-RESULTS.md).
 No repeat login is needed.
@@ -14,8 +22,8 @@ No repeat login is needed.
 | Trusted integration | BLOCKED | Feature, link, purchase and reviewer gates false; service caller count zero |
 | Invocation boundary | PASS, inventory | Cloud Run service has `allUsers` invoker; application verifies trusted Google service tokens independently |
 | OAuth inventory | PASS, inventory | Company Google provider enabled with company Web client; RTA Web and Android clients and both RTA Android registrations present |
-| OAuth confirmation | BLOCKED | [RTA issue 1](https://github.com/mieczdj-bit/RoadTripArcade/issues/1) had no Writer confirmation at review |
-| Reviewer and runtime identity | BLOCKED | [RTA issue 2](https://github.com/mieczdj-bit/RoadTripArcade/issues/2) contained only the earlier request; no Writer response established |
+| OAuth confirmation | PARTIAL | Writer confirmed debug audience and adapter in issue 1; Play-signed audience remains unverified |
+| Reviewer and runtime identity | PARTIAL | Writer supplied proposed enforcement and mappings in issue 2; attached runtime identity remains unverified |
 | Native authentication, Play verification and live integration | NOT TESTED | Require separately approved controlled deployment and device/store evidence |
 
 The existing issues were updated with the precise evidence requests. Connected Gmail
@@ -181,9 +189,9 @@ verified purchases; never erase them to roll back code.
 
 ## Required decisions
 
-RTA Writer must answer issues 1 and 2 with the OAuth confirmation, runtime
-principal and token evidence, approved catalog and SKU mapping, reviewer
-enforcement, launch attestation, and Play verification/restoration ownership.
+Following the responses in issues 1 and 2, obtain Play-signed audience evidence,
+runtime principal and token evidence, company approval for catalog and SKU
+mappings, launch attestation, and controlled Play verification/restoration.
 Executive Producer approval is required for the scoped deployment, gate
 window, control records, reviewer grant and disposable/license-test identities.
 No RTA deployment, distribution, signing, billing or public enrollment change

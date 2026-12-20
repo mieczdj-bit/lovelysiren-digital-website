@@ -32,11 +32,12 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
-  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);
+  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r,protectedPlayer}=await read(tx,a);
    const rtaOpened=await verifiedRtaLaunch(tx,firestore,r.lovelySirenId,clock());
+   const [admin,reviewer]=await tx.getAll(firestore.doc('adminPermissions/'+a.uid),firestore.doc('reviewerAccessGrants/'+hash('rta:'+r.lovelySirenId)));
    const avatars=availableAvatars({rtaOpened}).map(({id,label,image})=>({id,label,image}));
    const selectedAvatarId=avatars.some(a=>a.id===r.selectedAvatarId)?r.selectedAvatarId:'cartoon-1';
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId,avatarIds:avatars.map(a=>a.id),avatars};});},
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId,avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protectedPlayer&&!admin.exists&&!reviewer.exists};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{
@@ -56,8 +57,8 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    // Google enrollment may replace the subject mapping after completion.
    await firestore.runTransaction(async tx=>{
     const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
-    const reviewer=(await tx.get(firestore.doc('reviewerAccessGrants/'+hash('rta:'+record.lovelySirenId)))).exists;
-    if(protectedPlayer||reviewer)fail(403,'controlled-player-protected');
+    const [reviewer,admin]=await tx.getAll(firestore.doc('reviewerAccessGrants/'+hash('rta:'+record.lovelySirenId)),firestore.doc('adminPermissions/'+a.uid));
+    if(protectedPlayer||reviewer.exists||admin.exists)fail(403,'controlled-player-protected');
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}
@@ -75,6 +76,17 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
   const ref=firestore.doc('companyDeletionOperations/'+id),op=(await ref.get()).data();
   if(!op||op.secretHash!==hash(secret))fail(403,'invalid-operation');
   if(op.state==='completed')return {operationId:id,state:'completed'};
+  // Recheck the fence and protected roles before the irreversible Auth deletion.
+  await firestore.runTransaction(async tx=>{
+   const [current,identity,admin,controlled,reviewer]=await tx.getAll(ref,
+    firestore.doc('lovelySirenIdentities/'+op.lsid),firestore.doc('adminPermissions/'+op.uid),
+    firestore.doc('companyControlledAccounts/'+op.uidKey),firestore.doc('reviewerAccessGrants/'+hash('rta:'+op.lsid)));
+   const c=current.data(),r=identity.data(),p=controlled.data();
+   if(!c||c.secretHash!==hash(secret)||c.uid!==op.uid||c.lsid!==op.lsid||r?.state!=='closing'||r.firebaseUid!==op.uid)
+    fail(409,'lifecycle-conflict');
+   if(admin.exists||reviewer.exists||p?.enabled===true&&['permanent-player','play-reviewer'].includes(p.purpose))
+    fail(403,'controlled-player-protected');
+  });
   // Each call performs a bounded unit of work. The operation secret remains
   // valid across retries; a transaction advances only after the batch commits.
   if(!op.authDeleted)try{await auth.deleteUser(op.uid);}catch(e){
