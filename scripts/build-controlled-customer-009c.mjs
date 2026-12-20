@@ -5,6 +5,7 @@
  import {pages} from '../staging/customer-009c/pages.mjs';
  import {publicFirebaseOptions} from './public-firebase-options.mjs';
  import {verifyPublishedPolicies} from './preflight-release-003.mjs';
+ import {AVATAR_GALLERY} from '../functions/src/avatar-gallery.js';
  const file=process.argv[2];if(!file)throw Error('Private reviewed configuration required');
  const c=JSON.parse(readFileSync(file,'utf8'));
  if(c.projectId!=='lovelysirendigital-4efeb'||c.customerOrigins?.[0]!=='https://lovelysiren-account.web.app'||
@@ -20,6 +21,7 @@
    .replace(/<p>Sign-in integration is being developed\.<\/p>/g,'')
    .replace(/href="\.\.\/(?!account\/)([^"]+\.html(?:#[^"]*)?)"/g,'href="https://lovelysirendigital.com/$1"')
    .replace('</body>','<script src="../site.js" defer></script><script type="module" src="controlled.js"></script></body>');
+  if(page==='settings.html')html=html.replace('</head>','<link rel="stylesheet" href="avatar-gallery.css"></head>');
   writeFileSync(resolve(out,'account',page),html);
  }
  for(const file of ['styles.css','site.js','favicon.ico','apple-touch-icon.png','site.webmanifest','account/account.css',
@@ -27,6 +29,10 @@
   'assets/brand/icon-192.png','assets/brand/icon-512.png']){
   const dest=resolve(out,file);mkdirSync(dirname(dest),{recursive:true});copyFileSync(resolve(file),dest);
  }
+ for(const {image} of AVATAR_GALLERY){
+  const file='assets/avatars/'+image,dest=resolve(out,file);mkdirSync(dirname(dest),{recursive:true});copyFileSync(resolve(file),dest);
+ }
+ copyFileSync(resolve('staging/customer-009c/avatar-gallery.css'),resolve(out,'account/avatar-gallery.css'));
  const config={firebase:publicFirebaseOptions(c.firebasePublic),endpoint:c.customerOrigins[0]+'/api/company',
   termsVersion:c.policies.termsVersion,privacyVersion:c.policies.privacyVersion};
  await build({entryPoints:['staging/customer-009c/client.js'],bundle:true,format:'esm',platform:'browser',

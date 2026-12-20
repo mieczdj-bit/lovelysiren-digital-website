@@ -1,4 +1,5 @@
 import {createUniversalClient} from '../company-009-client.js';
+import {renderAvatarGallery} from './avatar-gallery.js';
 import {getApps} from 'firebase/app';
 import {getAuth,GoogleAuthProvider,signInWithPopup,createUserWithEmailAndPassword,sendEmailVerification,reload} from 'firebase/auth';
 const config=__CUSTOMER_CONFIG__,client=createUniversalClient(config);
@@ -43,7 +44,6 @@ on('resend','click',async()=>{if(!auth.currentUser)throw Error();await sendEmail
 on('reset','submit',async()=>{await client.resetPassword(values(el('reset')).email);say('If the account exists, a reset email was requested.');});
 on('logout','click',async()=>{await client.signOut();go('sign-in.html');});
 on('display','submit',async()=>{await client.updateProfile(values(el('display')).displayName);say('Profile saved.');});
-on('avatar','submit',async()=>{await client.updateAvatar(values(el('avatar')).avatarId);say('Avatar saved.');});
 on('upgrade','submit',async()=>{
  const f=values(el('upgrade')),p=await client.prepareMembership({accepted:f.accepted==='on',...client.policyVersions});
  if(p.grant){await client.linkPassword(f.upgradeEmail,f.upgradePassword);await client.completePasswordUpgrade(p.grant,f.upgradeEmail,f.upgradePassword);}
@@ -55,6 +55,6 @@ if(el('identity'))void (async()=>{
  }catch{el('identity').textContent='Sign in to view your account.';}
 })();
 if(el('display'))void (async()=>{try{await client.restore();const p=await client.readProfile();el('display').elements.displayName.value=p.displayName;
- for(const id of p.avatarIds||[]){const option=document.createElement('option');option.value=id;option.textContent=id;el('avatar-id').append(option);}
- el('avatar-id').value=p.selectedAvatarId;el('avatar').hidden=!el('avatar-id').options.length;el('upgrade').hidden=p.membership==='full';
+ renderAvatarGallery({root:el('avatar'),grid:el('avatar-options'),status:el('avatar-status'),avatars:p.avatars||[],selected:p.selectedAvatarId,save:id=>client.updateAvatar(id)});
+ el('upgrade').hidden=p.membership==='full';
  }catch{el('avatar').hidden=true;say('Sign in to manage your account.');}})();

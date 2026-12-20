@@ -2,6 +2,8 @@ import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {moderatedDisplayName} from './display-name.js';
 import {createHash,randomBytes} from 'node:crypto';
 import {AccountError} from './accounts.js';
+import {AVATAR_GALLERY,availableAvatars} from './avatar-gallery.js';
+import {verifiedRtaLaunch} from './rta-avatar-access.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
 const fields=(x,allowed)=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!allowed.includes(k)))fail(400,'invalid-input');};
@@ -16,16 +18,25 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     assertEcosystemAccess(record,'profile');
     if('displayName' in input){const namePolicy=(await tx.get(firestore.doc('accountControls/features'))).data()?.displayNamePolicy||{};
      update.displayName=moderatedDisplayName(input.displayName,namePolicy);}
-    if('selectedAvatarId' in input){const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+record.lovelySirenId))).data();
+    if('selectedAvatarId' in input){assertEcosystemAccess(record,'avatars');
+     const inventoryRef=firestore.doc('companyAvatarInventory/'+record.lovelySirenId),inventory=(await tx.get(inventoryRef)).data();
      const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));
-     if(!Object.hasOwn(inventory?.owned||{},input.selectedAvatarId)&&!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
+     const avatar=AVATAR_GALLERY.find(a=>a.id===input.selectedAvatarId),standard=avatar?.kind==='standard';
+     const rta=avatar?.kind==='game';
+     if(rta&&!await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock()))fail(403,'avatar-unavailable');
+     if(!Object.hasOwn(inventory?.owned||{},input.selectedAvatarId)&&!owned.exists){
+      if(!standard&&!rta)fail(403,'avatar-not-owned');
+      tx.set(inventoryRef,{...(inventory||{}),owned:{...(inventory?.owned||{}),[input.selectedAvatarId]:{kind:rta?'game':'standard'}}});
+     }
+     update.selectedAvatarId=input.selectedAvatarId;}
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
   async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);
-   const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+r.lovelySirenId))).data();
-   const avatarIds=Object.keys(inventory?.owned||{}).filter(k=>/^[-a-z0-9]{1,64}$/.test(k));
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds};});},
+   const rtaOpened=await verifiedRtaLaunch(tx,firestore,r.lovelySirenId,clock());
+   const avatars=availableAvatars({rtaOpened}).map(({id,label,image})=>({id,label,image}));
+   const selectedAvatarId=avatars.some(a=>a.id===r.selectedAvatarId)?r.selectedAvatarId:'cartoon-1';
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId,avatarIds:avatars.map(a=>a.id),avatars};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{
@@ -108,6 +119,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    for(const [product,key] of Object.entries(index)){
     tx.delete(firestore.doc('productIdentityLinks/'+key));
     tx.delete(firestore.doc('companyProductOwners/'+hash(product+':'+current.lsid)));
+    if(product==='rta')tx.delete(firestore.doc('companyProductLaunches/'+hash('rta:'+current.lsid)));
    }
    tx.delete(indexRef);
    for(const collection of ['companyProfiles','companyPrivateProfiles','companyProgress','companyRewards','companyAvatarInventory','companyEventInbox','companyStatistics'])

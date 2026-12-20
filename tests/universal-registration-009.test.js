@@ -9,6 +9,7 @@ import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
 import {createProviderLinking} from '../functions/src/provider-linking.js';
 import {createMembershipUpgrade} from '../functions/src/membership-upgrade.js';
 import {identityHash,uidIdentityKey} from '../functions/src/company-principal.js';
+import {rtaLaunchKey} from '../functions/src/rta-avatar-access.js';
 
 process.env.FUNCTIONS_EMULATOR='true';
 const projectId='lovelysirendigital-4efeb',now=Date.parse('2026-12-19T12:00:00Z');
@@ -116,11 +117,20 @@ test('customer profile selects only owned avatars without changing identity',asy
  const f=fixture(),{user,token}=await register(f,'permanent-player');user.emailVerified=true;
  const initial=await f.initialize({},token),lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
  const profile=await lifecycle.readProfile({},token);
- assert.deepEqual(profile.avatarIds,['cartoon-1']);
- await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'unowned'},token),e=>e.code==='avatar-not-owned');
- const updated=await lifecycle.profile({selectedAvatarId:'cartoon-1'},token);
+ assert.equal(profile.avatarIds.length,16);assert.equal(profile.avatars[0].image,'portrait-1.webp');
+ assert.ok(!profile.avatarIds.includes('road-1'));
+ await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'road-1'},token),e=>e.code==='avatar-unavailable');
+ const updated=await lifecycle.profile({selectedAvatarId:'cartoon-2'},token);
  assert.equal(updated.lovelySirenId,initial.lovelySirenId);
- assert.equal(updated.selectedAvatarId,'cartoon-1');
+ assert.equal(updated.selectedAvatarId,'cartoon-2');
+ const inv=f.data.get('companyAvatarInventory/'+initial.lovelySirenId);assert.ok(inv.owned['cartoon-2']);
+ inv.owned['road-1']={kind:'game'};
+ await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'road-1'},token),e=>e.code==='avatar-unavailable');
+ const key=rtaLaunchKey(initial.lovelySirenId),productKey=identityHash('rta:test-rta-user');
+ f.data.set('companyProductOwners/'+key,{lsid:initial.lovelySirenId,productKey});
+ f.data.set('companyProductLaunches/'+key,{lsid:initial.lovelySirenId,product:'rta',productKey,event:'installed-app-opened',platform:'android',firstOpenedAt:now});
+ const refreshed=await lifecycle.readProfile({},token);assert.ok(refreshed.avatarIds.includes('road-1'));
+ assert.equal((await lifecycle.profile({selectedAvatarId:'road-1'},token)).selectedAvatarId,'road-1');
 });
 test('password-first account links Google with recent proof and preserves identity',async()=>{
  const f=fixture(),{user,token}=await register(f);user.emailVerified=true;
