@@ -21,10 +21,12 @@ The account Hosting release is `sites/lovelysiren-account/versions/8dccae666a7d1
 - The designated reviewer registered through the email/password form, verified the email, and received a separate permanent company identity with no administrator role. Two independent password logins resolved to the same identity. The admin eligibility endpoint returned 403.
 - The live guard blocked an unapproved signup during the enrollment window. The watchdog restored `disabledUserSignup=true` after both registrations completed at 16:41 UTC. A subsequent signup probe was denied with `ADMIN_ONLY_OPERATION`. Public enrollment remains disabled.
 - Neither account was subjected to deletion testing or artificial purchases, statistics, rewards or achievements. No backend account pre-creation was used.
+- **PASS — permanent player cross-device login.** The Executive Producer confirmed successful login on a second device on 20 December 2026.
+- **PASS — Google Play reviewer cross-device login.** The Executive Producer confirmed successful login on a second device on 20 December 2026.
 
 ## Remaining verification and dependencies
 
-Actual second-device login requires the account holders to confirm the matching identity on another device. Independent password sessions passed locally. Retain the recorded company identities and legitimate history.
+Both cross-device acceptance requirements are closed on Executive Producer confirmation. Independent password sessions also passed locally. Retain the recorded company identities and legitimate history.
 
 Replace the reviewer credential before external distribution. The credential is stored outside Git in a Windows user-bound encrypted file. No credential or invitation is included in this record.
 
