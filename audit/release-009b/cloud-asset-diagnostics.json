@@ -1,0 +1,247 @@
+{
+  "observedAt": "2026-12-20T14:33:37.621Z",
+  "consumer": "lovelysirendigital-4efeb",
+  "api": "cloudasset.googleapis.com",
+  "enablement": {
+    "before": "DISABLED",
+    "after": "ENABLED",
+    "permissions": [
+      "serviceusage.services.enable",
+      "serviceusage.services.get",
+      "serviceusage.services.use"
+    ]
+  },
+  "pass": true,
+  "roles": {
+    "lsd-company-api": {
+      "role": "lsdCompanyApi",
+      "permissions": [
+        "datastore.databases.get",
+        "datastore.entities.create",
+        "datastore.entities.delete",
+        "datastore.entities.get",
+        "datastore.entities.list",
+        "datastore.entities.update",
+        "firebaseauth.users.delete",
+        "firebaseauth.users.get"
+      ],
+      "pass": true
+    },
+    "lsd-auth-guard": {
+      "role": "lsdAuthGuard",
+      "permissions": [
+        "datastore.databases.get",
+        "datastore.entities.get"
+      ],
+      "pass": true
+    },
+    "lsd-admin-api": {
+      "role": "lsdAdminApi",
+      "permissions": [
+        "datastore.databases.get",
+        "datastore.entities.create",
+        "datastore.entities.delete",
+        "datastore.entities.get",
+        "datastore.entities.list",
+        "datastore.entities.update",
+        "firebaseauth.users.get"
+      ],
+      "pass": true
+    },
+    "lsd-public-read": {
+      "role": "lsdPublicRead",
+      "permissions": [
+        "datastore.databases.get",
+        "datastore.entities.create",
+        "datastore.entities.get",
+        "datastore.entities.list",
+        "datastore.entities.update"
+      ],
+      "pass": true
+    }
+  },
+  "projects": {
+    "lovelysirendigital-4efeb": {
+      "principalsAnalyzed": 4,
+      "fullyExplored": true,
+      "allowMatchCounts": {
+        "lsd-company-api": 1,
+        "lsd-auth-guard": 1,
+        "lsd-admin-api": 1,
+        "lsd-public-read": 1
+      },
+      "inventory": {
+        "pages": 1,
+        "bindings": 30,
+        "groups": 0,
+        "principalSets": 0,
+        "publicBindings": 4,
+        "complete": true
+      },
+      "denyPolicies": 0,
+      "boundaryBindings": 0
+    },
+    "road-trip-arcade": {
+      "principalsAnalyzed": 4,
+      "fullyExplored": true,
+      "allowMatchCounts": {
+        "lsd-company-api": 0,
+        "lsd-auth-guard": 0,
+        "lsd-admin-api": 0,
+        "lsd-public-read": 0
+      },
+      "inventory": {
+        "pages": 1,
+        "bindings": 6,
+        "groups": 0,
+        "principalSets": 0,
+        "publicBindings": 0,
+        "complete": true
+      },
+      "denyPolicies": 0,
+      "boundaryBindings": 0
+    },
+    "road-trip-arcade-staging": {
+      "principalsAnalyzed": 4,
+      "fullyExplored": true,
+      "allowMatchCounts": {
+        "lsd-company-api": 0,
+        "lsd-auth-guard": 0,
+        "lsd-admin-api": 0,
+        "lsd-public-read": 0
+      },
+      "inventory": {
+        "pages": 1,
+        "bindings": 4,
+        "groups": 0,
+        "principalSets": 0,
+        "publicBindings": 0,
+        "complete": true
+      },
+      "denyPolicies": 0,
+      "boundaryBindings": 0
+    }
+  },
+  "checks": [
+    {
+      "name": "approved API enabled",
+      "pass": true
+    },
+    {
+      "name": "company lsd-company-api matches approved permission set",
+      "pass": true
+    },
+    {
+      "name": "company lsd-company-api role matches expanded permissions",
+      "pass": true
+    },
+    {
+      "name": "company lsd-auth-guard matches approved permission set",
+      "pass": true
+    },
+    {
+      "name": "company lsd-auth-guard role matches expanded permissions",
+      "pass": true
+    },
+    {
+      "name": "company lsd-admin-api matches approved permission set",
+      "pass": true
+    },
+    {
+      "name": "company lsd-admin-api role matches expanded permissions",
+      "pass": true
+    },
+    {
+      "name": "company lsd-public-read matches approved permission set",
+      "pass": true
+    },
+    {
+      "name": "company lsd-public-read role matches expanded permissions",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb indirect bindings reviewed",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb lsd-company-api analysis complete",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb lsd-auth-guard analysis complete",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb lsd-admin-api analysis complete",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb lsd-public-read analysis complete",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb deny policy list empty",
+      "pass": true
+    },
+    {
+      "name": "lovelysirendigital-4efeb boundary binding list empty",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade indirect bindings reviewed",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade lsd-company-api analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade lsd-auth-guard analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade lsd-admin-api analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade lsd-public-read analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade deny policy list empty",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade boundary binding list empty",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging indirect bindings reviewed",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging lsd-company-api analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging lsd-auth-guard analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging lsd-admin-api analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging lsd-public-read analysis complete and no RTA bindings",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging deny policy list empty",
+      "pass": true
+    },
+    {
+      "name": "road-trip-arcade-staging boundary binding list empty",
+      "pass": true
+    }
+  ]
+}
