@@ -5,6 +5,7 @@ import {createCustomerRegistration} from '../functions/src/customer-registration
 import {createUniversalIdentity} from '../functions/src/universal-identity.js';
 import {createAccountContext} from '../functions/src/company-context.js';
 import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
+import {createCompanyFeatures} from '../functions/src/company-features.js';
 import {controlledSignupAllowed} from '../functions/src/controlled-signup-policy.js';
 import {identityHash} from '../functions/src/company-principal.js';
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:18080'||
@@ -28,7 +29,7 @@ const context=createAccountContext(opts),life=createCompanyLifecycle({...opts,co
 async function register(){
  const invitation=randomBytes(32).toString('base64url'),now=Date.now();
  await db.doc('registrationInvitations/'+identityHash(invitation)).set({enabled:true,purpose:'disposable-test',
-  emailHash:identityHash(email),expiresAt:now+600000,permitExpiresAt:now+3600000,approvalReference:'local-012b',state:'available'});
+  emailHash:identityHash(email),expiresAt:now+600000,permitExpiresAt:now+3600000,approvalReference:'LSD-RELEASE-012B',state:'available'});
  await prepare({email,invitation,firstName:'Local',lastName:'Tester',birthDate:'1990-01-01',
   accepted:true,termsVersion:'v1',privacyVersion:'v2'},'local-'+randomUUID());
  const pending=(await db.doc('pendingCustomerRegistrations/'+identityHash(email)).get()).data();
@@ -44,7 +45,18 @@ async function register(){
 try{
  await db.doc('accountControls/basicIdentity').set({enabled:true,mode:'controlled-test',policy});
  const first=await register();
- await db.doc('companyRewards/'+first.id).set({available:15,lifetimeEarned:15});
+ const features=createCompanyFeatures({firestore:db,context});
+ assert.equal(await features.disposableWebsiteEligible(first.token),false);
+ const uidKey=identityHash(projectId+':'+first.uid),permitRef=db.doc('companyUidTestPermits/'+uidKey),permit=(await permitRef.get()).data();
+ await permitRef.update({websiteAchievementTest:true});
+ assert.equal(await features.disposableWebsiteEligible(first.token),true);
+ const awards=await Promise.all(Array.from({length:4},()=>features.websiteVisit(first.token,'achievements-page',null,{disposableOnly:true})));
+ assert.equal(awards.filter(a=>!a.duplicate).length,1);
+ assert.equal((await db.doc('companyRewards/'+first.id).get()).data().available,15);
+ await permitRef.update({purpose:'permanent-player'});
+ assert.equal(await features.disposableWebsiteEligible(first.token),false);
+ await assert.rejects(()=>features.websiteVisit(first.token,'sign-in',null,{disposableOnly:true}));
+ await permitRef.set(permit);
  const op=await life.deleteAccount({confirm:true},first.token),resume={operationId:op.operationId,secret:op.secret};
  let result;for(let i=0;i<60;i++){result=await life.resumeDeletion(resume);if(result.state==='completed')break;}
  assert.equal(result.state,'completed');

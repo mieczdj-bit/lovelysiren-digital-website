@@ -13,8 +13,17 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
  const doc=(c,id)=>firestore.doc(c+'/'+id);
  const empty=()=>({available:0,lifetimeEarned:0,awards:{},transactions:{}});
  async function controlled(tx){const c=(await tx.get(doc('accountControls','features'))).data();if(!enabled()||!serviceControlAllowed(c,clock()))fail(503,'not-ready');return c;}
+ async function disposablePermit(tx,a,record){
+  const p=(await tx.get(doc('companyUidTestPermits',a.uidKey))).data();
+  return p?.enabled===true&&p.websiteAchievementTest===true&&p.purpose==='disposable-test'&&p.approvalReference==='LSD-RELEASE-012B'&&
+   p.lsid===record.lovelySirenId&&Number.isSafeInteger(p.expiresAt)&&p.expiresAt>clock();
+ }
  function bounded(obj){if(Object.keys(obj).length>=500)fail(409,'capacity-review-required');}
  return {
+  async disposableWebsiteEligible(token){
+   const a=await authenticate(token);
+   return firestore.runTransaction(async tx=>{const {record}=await read(tx,a);return disposablePermit(tx,a,record);});
+  },
   async profile(token){const a=await authenticate(token);return firestore.runTransaction(async tx=>{
    await controlled(tx);const {record}=await read(tx,a);
    assertEcosystemAccess(record,'avatars','profile');
@@ -68,19 +77,34 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     tx.create(eventRef,{lsid:input.lovelySirenId,fingerprint});tx.set(rewardRef,r);return {duplicate:false,...(input.kind==='achievement'&&!existing&&!p.achievements?.[recordKey]?{notification:{title:cfg.achievements[recordKey].title||recordKey,points:cfg.achievements[recordKey].points,artwork:cfg.achievements[recordKey].artwork||null}}:{})};
    });
   },
-  async websiteVisit(token,event='sign-in',product=null){
+  async websiteVisit(token,event='sign-in',product=null,{disposableOnly=false}={}){
    if(!['sign-in','game-page','achievements-page'].includes(event))fail(400,'invalid-input');
    if(event==='game-page'&&(!key(product)||!productById(product)))fail(400,'invalid-product');
    const a=await authenticate(token);return firestore.runTransaction(async tx=>{
     // Customer website awards have their own approval and never open game ingestion.
-    if(!websiteEnabled())await controlled(tx);
+    if(!websiteEnabled()&&!disposableOnly)await controlled(tx);
     const {record}=await read(tx,a),id=record.lovelySirenId;
+    let resource;
+    if(disposableOnly){
+     if(!await disposablePermit(tx,a,record))fail(403,'not-authorized');
+     if(event==='sign-in'&&(!Number.isFinite(a.authTime)||a.authTime>clock()/1000||clock()/1000-a.authTime>300))
+      fail(401,'recent-login-required');
+     if(event==='achievements-page'){
+      const page=await tx.get(firestore.collection('companyAchievementRecords').where('lsid','==',id).limit(100));
+      resource={items:page.docs.map(d=>{const v=d.data();return {key:v.key,title:v.title,description:v.description,
+       artwork:v.artwork,completedAt:v.completedAt,points:v.points,origin:v.origin};})};
+     }
+     if(event==='game-page'){
+      const game=productById(product);if(!game?.active)fail(403,'invalid-product');
+      resource={product:{id:game.id,name:game.name}};
+     }
+    }
     assertEcosystemAccess(record,'achievements','pearls');
     const [aid,base]=Object.entries(WEBSITE_ACHIEVEMENTS).find(([,v])=>v.event===event);
     const cfg=(await tx.get(doc('accountControls','features'))).data()||{};const d=cfg.achievements?.[aid]||base;if(!Number.isSafeInteger(d.points)||d.points<0||d.points>100000)fail(403,'achievement-unapproved');if(d.retired)fail(403,'achievement-retired');
     const ar=doc('companyAchievementRecords',hash(id+':'+aid)),tr=doc('companyRewardTransactions',hash(id+':award.'+hash(aid))),rr=doc('companyRewards',id);
     const [as,ts,rs]=await tx.getAll(ar,tr,rr),r=rs.data()||empty();
-    if(as.exists||ts.exists)return {duplicate:true};
+    if(as.exists||ts.exists)return {duplicate:true,...(resource?{resource}:{})};
     if(!rs.exists){
      const [legacy,ledger]=await Promise.all([tx.get(doc('companyProgress',id)),
       tx.get(firestore.collection('companyRewardTransactions').where('lsid','==',id).limit(1))]);
@@ -91,7 +115,7 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     r.available+=d.points;r.lifetimeEarned+=d.points;
     tx.create(ar,{lsid:id,...achievementSnapshot(aid,d,clock())});
     tx.create(tr,{lsid:id,kind:'award',achievementId:aid,delta:d.points,at:clock()});
-    tx.set(rr,r);return {duplicate:false,notification:{title:d.title,points:d.points,artwork:d.artwork}};
+    tx.set(rr,r);return {duplicate:false,notification:{title:d.title,points:d.points,artwork:d.artwork},...(resource?{resource}:{})};
    });
   }
  };
