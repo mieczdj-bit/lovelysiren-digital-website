@@ -2,6 +2,7 @@ import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {moderatedDisplayName} from './display-name.js';
 import {createHash,randomBytes} from 'node:crypto';
 import {AccountError} from './accounts.js';
+import {customerAvatarCatalog} from './customer-avatar-catalog.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
 const fields=(x,allowed)=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!allowed.includes(k)))fail(400,'invalid-input');};
@@ -17,15 +18,24 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     if('displayName' in input){const namePolicy=(await tx.get(firestore.doc('accountControls/features'))).data()?.displayNamePolicy||{};
      update.displayName=moderatedDisplayName(input.displayName,namePolicy);}
     if('selectedAvatarId' in input){const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+record.lovelySirenId))).data();
-     const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));
-     if(!Object.hasOwn(inventory?.owned||{},input.selectedAvatarId)&&!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
+     assertEcosystemAccess(record,'avatars');
+     const catalog=await customerAvatarCatalog(tx,firestore,record.lovelySirenId);
+     const avatar=catalog.find(v=>v.id===input.selectedAvatarId);
+     if(!avatar)fail(403,'avatar-unavailable');
+     // Preserve every existing ownership entry and record only the selected entitlement.
+     if(!Object.hasOwn(inventory?.owned||{},input.selectedAvatarId)){
+      tx.set(firestore.doc('companyAvatarInventory/'+record.lovelySirenId),{
+       ...(inventory||{}),owned:{...(inventory?.owned||{}),[input.selectedAvatarId]:{kind:avatar.kind}}
+      });
+     }
+     update.selectedAvatarId=input.selectedAvatarId;}
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
   async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);
-   const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+r.lovelySirenId))).data();
-   const avatarIds=Object.keys(inventory?.owned||{}).filter(k=>/^[-a-z0-9]{1,64}$/.test(k));
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds};});},
+   assertEcosystemAccess(r,'profile');
+   const avatars=(r.restrictions?.blockedScopes||[]).includes('avatars')?[]:await customerAvatarCatalog(tx,firestore,r.lovelySirenId);
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds:avatars.map(a=>a.id),avatars};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{

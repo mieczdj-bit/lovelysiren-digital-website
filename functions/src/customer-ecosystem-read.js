@@ -1,8 +1,8 @@
 import {AccountError} from './accounts.js';
 import {assertEcosystemAccess} from './ecosystem-access.js';
-import {AVATARS} from './ecosystem-catalog.js';
 import {productRegistry} from './admin-products.js';
 import {displayMetadata} from './portal-display.js';
+import {customerAvatarCatalog,confirmedCustomerBalance} from './customer-avatar-catalog.js';
 const fail=(status,code)=>{throw new AccountError(status,code);};
 
 // Separate customer read authorization. No trusted caller, award or write path.
@@ -26,13 +26,12 @@ export function createCustomerEcosystemRead({firestore,context,enabled=()=>false
    assertEcosystemAccess(record,'profile');
    if(section==='summary'){
     const blocked=record.restrictions?.blockedScopes||[];
-    const [rewards,inventory]=await tx.getAll(firestore.doc('companyRewards/'+id),firestore.doc('companyAvatarInventory/'+id));
-    const balance=rewards.data()?.available,owned=inventory.data()?.owned||{};
-    const avatars=blocked.includes('avatars')?[]:AVATARS.filter(a=>a.kind==='standard'&&Object.hasOwn(owned,a.id))
-     .map(({id,artwork})=>({id,artwork}));
+    const rewards=await tx.get(firestore.doc('companyRewards/'+id));
+    const balance=blocked.includes('pearls')?null:await confirmedCustomerBalance(tx,firestore,id,rewards);
+    const avatars=blocked.includes('avatars')?[]:await customerAvatarCatalog(tx,firestore,id);
     const selected=record.selectedAvatarId||'cartoon-1'; // Existing profile default.
-    return {balance:blocked.includes('pearls')||!Number.isSafeInteger(balance)?null:balance,
-     ownedAvatars:avatars.map(({id})=>({id})),catalog:{avatars},selectedAvatarId:!blocked.includes('avatars')&&AVATARS.some(a=>a.kind==='standard'&&a.id===selected)?selected:null,
+    return {balance,
+     ownedAvatars:avatars.map(({id})=>({id})),catalog:{avatars},selectedAvatarId:avatars.some(a=>a.id===selected)?selected:null,
      products:productRegistry().map(({id,serviceId,name})=>({id,serviceId,name}))};
    }
    assertEcosystemAccess(record,section);
