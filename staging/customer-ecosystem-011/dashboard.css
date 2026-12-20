@@ -1,0 +1,6 @@
+.ecosystem-dashboard section{margin-block:1.5rem;border-top:1px solid #c8dfdf;padding-top:1rem}
+.ecosystem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.8rem}
+.ecosystem-card{border:1px solid #b9d5d5;border-radius:12px;padding:.8rem;overflow-wrap:anywhere}
+.ecosystem-card img{width:72px;height:72px;object-fit:contain}
+.ecosystem-card h3{font-size:1rem;margin:.4rem 0}
+.ecosystem-dashboard dd{margin:0 0 .7rem 1rem}

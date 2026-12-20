@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 import {productRegistry} from './admin-products.js';
 import {createAdminDelivery} from './admin-delivery.js';
+import {displayMetadata} from './portal-display.js';
 const fail=(s,c)=>{throw new AccountError(s,c)};
 const key=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._-]{0,63}$/.test(x);
 // Local, gated read model. Product services remain the authority for purchases.
@@ -54,7 +55,9 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
     const {record}=await read(tx,a);assertEcosystemAccess(record,kind==='transactions'?'pearls':kind);let query=firestore.collection(collections[kind]).where('lsid','==',record.lovelySirenId).orderBy('__name__').limit(101);
     if(after)query=query.startAfter(after);
     const snap=await tx.get(query),docs=snap.docs.slice(0,100);
-    return {items:docs.map(d=>{const {lsid,...value}=d.data();return {id:d.id,...value}}),next:snap.size>100?docs.at(-1).id:null};
+    const config=kind==='transactions'?{}:(await tx.get(firestore.doc('accountControls/features'))).data()||{};
+    const products=productRegistry();
+    return {items:docs.map(d=>{const {lsid,...value}=d.data();return {id:d.id,...value,...displayMetadata(kind,value,config,products)}}),next:snap.size>100?docs.at(-1).id:null};
    });
   },
   async mailAction(token,id,kind){return actions.action(token,id,kind);},
