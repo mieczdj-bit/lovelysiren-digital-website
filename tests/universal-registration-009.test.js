@@ -112,12 +112,12 @@ test('verified Google customer consumes only its approved email permit at initia
  assert.equal(f.data.get('companyControlledAccounts/'+uidIdentityKey(projectId,user.uid)).lsid,result.lovelySirenId);
 });
 
-test('customer profile selects only owned avatars without changing identity',async()=>{
+test('customer profile provides standard avatars and rejects unavailable avatars without changing identity',async()=>{
  const f=fixture(),{user,token}=await register(f,'permanent-player');user.emailVerified=true;
  const initial=await f.initialize({},token),lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
  const profile=await lifecycle.readProfile({},token);
- assert.deepEqual(profile.avatarIds,['cartoon-1']);
- await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'unowned'},token),e=>e.code==='avatar-not-owned');
+ assert.deepEqual(profile.avatarIds,Array.from({length:16},(_,i)=>'cartoon-'+(i+1)));
+ await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'unowned'},token),e=>e.code==='avatar-unavailable');
  const updated=await lifecycle.profile({selectedAvatarId:'cartoon-1'},token);
  assert.equal(updated.lovelySirenId,initial.lovelySirenId);
  assert.equal(updated.selectedAvatarId,'cartoon-1');

@@ -8,6 +8,13 @@ const fail=(s,c)=>{throw new AccountError(s,c);};
 const fields=(x,allowed)=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!allowed.includes(k)))fail(400,'invalid-input');};
 export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
  const {authenticate,read,recent}=context;
+ async function deletionProtected(tx,a,record,protectedPlayer){
+  const [reviewer,admin]=await tx.getAll(
+   firestore.doc('reviewerAccessGrants/'+hash('rta:'+record.lovelySirenId)),
+   firestore.doc('adminPermissions/'+a.uid));
+  // Preserve all administrator records, even when their role is temporarily disabled.
+  return protectedPlayer||reviewer.exists||admin.exists;
+ }
  return {
   async profile(input,token){
    fields(input,['displayName','selectedAvatarId']);if(!('displayName' in input)&&!('selectedAvatarId' in input))fail(400,'invalid-input');const a=await authenticate(token);
@@ -32,10 +39,11 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
-  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);
+  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r,protectedPlayer}=await read(tx,a);
    assertEcosystemAccess(r,'profile');
    const avatars=(r.restrictions?.blockedScopes||[]).includes('avatars')?[]:await customerAvatarCatalog(tx,firestore,r.lovelySirenId);
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds:avatars.map(a=>a.id),avatars};});},
+   const protection=await deletionProtected(tx,a,r,protectedPlayer);
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protection};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{
@@ -55,8 +63,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    // Google enrollment may replace the subject mapping after completion.
    await firestore.runTransaction(async tx=>{
     const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
-    const reviewer=(await tx.get(firestore.doc('reviewerAccessGrants/'+hash('rta:'+record.lovelySirenId)))).exists;
-    if(protectedPlayer||reviewer)fail(403,'controlled-player-protected');
+    if(await deletionProtected(tx,a,record,protectedPlayer))fail(403,'controlled-player-protected');
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}

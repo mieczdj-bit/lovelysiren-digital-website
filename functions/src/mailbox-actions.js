@@ -40,6 +40,14 @@ export function createMailboxActions({db,context,clock=Date.now,enabled=()=>fals
    const rr=doc('companyRewards',lsid),ir=doc('companyAvatarInventory',lsid),ledger=rewards.map((_,i)=>doc('companyRewardTransactions',digest(lsid+':mail:'+id+':'+i)));
    const catalog=(await tx.get(doc('accountControls','features'))).data()?.avatarCollections||[];
    const snaps=await tx.getAll(rr,ir,...ledger),r=snaps[0].data()||{available:0,lifetimeEarned:0},inv=snaps[1].data()||{owned:{}};
+   if(!snaps[0].exists){
+    const [legacy,prior]=await Promise.all([tx.get(doc('companyProgress',lsid)),
+     tx.get(db.collection('companyRewardTransactions').where('lsid','==',lsid).limit(1))]);
+    if(legacy.exists||!prior.empty)fail(409,'balance-review-required');
+   }
+   if(!Number.isSafeInteger(r.available)||r.available<0||!Number.isSafeInteger(r.lifetimeEarned)||r.lifetimeEarned<0||
+    !Number.isSafeInteger(r.available+rewards.filter(v=>v.kind==='pearls').reduce((n,v)=>n+v.amount,0))||
+    !Number.isSafeInteger(r.lifetimeEarned+rewards.filter(v=>v.kind==='pearls').reduce((n,v)=>n+v.amount,0)))fail(409,'balance-review-required');
    rewards.forEach((v,i)=>{
     if(snaps[i+2].exists)return;
     if(v.kind==='pearls'){r.available+=v.amount;r.lifetimeEarned+=v.amount;}
