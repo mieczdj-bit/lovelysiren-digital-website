@@ -49,8 +49,32 @@ if(isMail){
 else{field(form,'Product','product',products[0].id,'text',products.map(p=>[p.id,p.name]));field(form,'Platform','platform','android','text',['android','ios','web','windows'].map(x=>[x,x]));field(form,'Version','version');field(form,'Release date','date','','date');field(form,'Title','title');field(form,'Summary','summary','','textarea');for(const k of ['features','improvements','fixes','notes'])field(form,k+' (one per line)',k,'','textarea')}
 const data=()=>{const f=Object.fromEntries(new FormData(form));if(isMail){const a=f.audience;return {title:f.title,subject:f.subject,body:f.body,category:f.category,accountsOnly:form.elements.accountsOnly.checked,attachments:[...(Number(f.pearls)>0?[{kind:'pearls',amount:Number(f.pearls)}]:[]),...(f.avatarId?[{kind:'avatar',avatarId:f.avatarId}]:[])],audience:a==='all'?{kind:a}:a==='account'?{kind:a,accountId:f.accountId}:a==='entitlements'?{kind:a,skus:f.skus.split(',').map(x=>x.trim()).filter(Boolean)}:a==='created'?{kind:a,from:Date.parse(f.from),to:Date.parse(f.to)+86399999}:{kind:a,products:f.products.split(',').map(x=>x.trim()).filter(Boolean)},publishAt:f.publishAt?Date.parse(f.publishAt):Date.now(),...(f.expiresAt?{expiresAt:Date.parse(f.expiresAt)}:{}),...(f.actionUrl?{actionUrl:f.actionUrl}:{})}}for(const k of ['features','improvements','fixes','notes'])f[k]=f[k].split('\n').filter(Boolean);return f};
 const actions=el('div');actions.className='actions';form.append(actions);
-button(actions,'Preview',async()=>{let p=content.querySelector('pre');if(!p){p=el('pre');content.append(p)}p.textContent=JSON.stringify(isMail?await api('/mail/preview',{data:data()}):data(),null,2)});
-button(actions,'Save draft',async()=>{const r=await api('/'+view+'/save',{...(editing?{id:editing}:{}),data:data()});editing=r.id;status.textContent='Draft saved';await history()});
+const feedback=el('p');feedback.setAttribute('role','status');form.append(feedback);
+const previewPanel=el('pre');previewPanel.hidden=true;form.append(previewPanel);
+if(isMail)for(const name of ['title','subject','body','expiresAt'])form.elements[name].required=true;
+let busy=false;
+const messages={'invalid-message':'Check the title, subject, body and expiry. Expiry must be after publication.',
+ 'invalid-audience':'Complete the fields for the selected audience.',
+ 'account-unavailable':'The selected account could not be found or is inactive.',
+ 'admin-session-expired':'Your administrator session expired. Sign in again.',
+ 'sign-in-required':'Sign in again to continue.','recent-login-required':'Sign in again and complete SMS verification.'};
+const perform=async(fn)=>{
+ if(busy)return;
+ if(!form.reportValidity()){feedback.textContent='Complete the required fields above.';return;}
+ busy=true;feedback.textContent='Working…';
+ try{await fn();}catch(e){feedback.textContent=messages[e.message]||'Request failed. Check your session and try again.';}
+ finally{busy=false;}
+};
+button(actions,'Preview',()=>perform(async()=>{
+ const result=isMail?await api('/mail/preview',{data:data()}):data();
+ previewPanel.textContent=JSON.stringify(result,null,2);previewPanel.hidden=false;
+ feedback.textContent='Preview ready.';
+}));
+button(actions,'Save draft',()=>perform(async()=>{
+ const r=await api('/'+view+'/save',{...(editing?{id:editing}:{}),data:data()});
+ editing=r.id;feedback.textContent='Draft saved.';
+ try{await history();}catch{feedback.textContent='Draft saved. History could not be refreshed.';}
+}));
 const historyBox=el('section');content.append(historyBox);
 function fill(item){editing=item.id;for(const [k,v] of Object.entries(item.data)){const n=form.elements[k];if(n&&typeof v==='string')n.value=v;else if(n&&Array.isArray(v))n.value=v.join('\n')}if(isMail){form.elements.accountsOnly.checked=item.data.accountsOnly!==false;form.elements.audience.value=item.data.audience.kind;form.elements.audience.dispatchEvent(new Event('change'));form.elements.products.value=(item.data.audience.products||[]).join(',');form.elements.accountId.value=item.data.audience.accountId||'';form.elements.skus.value=(item.data.audience.skus||[]).join(',');form.elements.pearls.value=item.data.attachments?.find(x=>x.kind==='pearls')?.amount||'';form.elements.avatarId.value=item.data.attachments?.find(x=>x.kind==='avatar')?.avatarId||'';for(const k of ['from','to'])if(item.data.audience[k])form.elements[k].value=new Date(item.data.audience[k]).toISOString().slice(0,10);for(const k of ['publishAt','expiresAt'])if(item.data[k]){const d=new Date(item.data[k]);form.elements[k].value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}}}
 async function history(){const r=await api('/'+view+'/list');historyBox.replaceChildren(el('h3','History'));for(const item of r.items){const card=el('article', (item.data.title||item.id)+' · '+item.status);historyBox.append(card);if(item.status==='draft'){button(card,'Duplicate as draft',()=>{fill(item);editing=null;status.textContent='Copied into new draft'});button(card,'Edit draft',()=>{fill(item);status.textContent='Editing draft'});for(const action of isMail?['publish','schedule','archive']:['publish'])button(card,action,async()=>{if(action!=='archive'&&!confirm('Confirm '+action+' for '+(isMail?JSON.stringify(item.data.audience):item.data.product)+'?'))return;await api('/'+view+'/transition',{id:item.id,action,confirmed:true,announce:!isMail&&confirm('Prepare an in-game announcement draft?')});await history()})}else {button(card,'Duplicate as draft',()=>{fill(item);editing=null;status.textContent='Copied into new draft'});if(!isMail&&item.status==='published')button(card,'Correct published entry',async()=>{fill(item);button(actions,'Confirm correction',async()=>{if(confirm('Save this correction?')){await api('/release/transition',{id:item.id,action:'correct',confirmed:true,data:data()});await history()}});status.textContent='Edit the fields, then confirm correction'});for(const action of item.status==='scheduled'?['cancel']:item.status==='published'?[isMail?'recall':'withdraw']:[])button(card,action,async()=>{if(confirm('Confirm '+action+'?')){await api('/'+view+'/transition',{id:item.id,action,confirmed:true});await history()}})}}}
