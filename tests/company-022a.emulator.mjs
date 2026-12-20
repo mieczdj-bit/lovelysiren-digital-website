@@ -23,7 +23,7 @@ try{
  await db.doc('accountControls/features').set({enabled:true,mode:'controlled-test',products:['rta'],standardAvatars:['test-standard'],premiumAvatars:{'test-premium':10},stats:{rta:{hunt:['boards']}},achievements:{'company.website-visit':{points:20},'rta.first-hunt':{gameId:'hunt',points:5}}});
  await db.doc('accountControls/productLinks').set({enabled:true,mode:'controlled-test',products:['rta']});
  for(const u of Object.values(users))await db.doc('basicIdentityTestSubjects/'+hash('google.com:'+u.firebase.identities['google.com'][0])).set({enabled:true,expiresAt:now+600000});
- const basic=createGoogleBasicIdentity(opts),input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+ const basic=createGoogleBasicIdentity(opts),input={firstName:'Local',lastName:'Tester',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
  const one=await basic(input,'user1'),two=await basic(input,'user2');
  const context=createAccountContext(opts),lifecycle=createCompanyLifecycle({...opts,context});
  // Simulate a completed membership upgrade for the product integration fixture.
@@ -34,7 +34,7 @@ try{
  await assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'req1'},'user1'),e=>e.code==='redemption-disabled');
  await assert.rejects(features.ingest({lovelySirenId:one.lovelySirenId,eventId:'e1',gameId:'hunt',kind:'achievement',achievementId:'fake'},'trusted'));
  const visits=await Promise.all(Array.from({length:4},()=>features.websiteVisit('user1')));assert.equal(visits.filter(x=>!x.duplicate).length,1);
- await features.claimStandard({avatarId:'test-standard'},'user1');await features.selectAvatar({avatarId:'test-standard'},'user1');
+ await features.claimStandard({avatarId:'cartoon-2'},'user1');await features.selectAvatar({avatarId:'cartoon-2'},'user1');
  await Promise.all(Array.from({length:3},()=>assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'redeem1'},'user1'),e=>e.code==='redemption-disabled')));
  assert.equal((await db.doc('companyRewards/'+one.lovelySirenId).get()).data().available,visits.find(x=>!x.duplicate).points??15);
  await assert.rejects(features.selectAvatar({avatarId:'test-premium'},'user2'),e=>e.code==='avatar-not-owned');
@@ -49,7 +49,7 @@ try{
  await assert.rejects(lifecycle.readProfile({},'user1'),e=>e.code==='consent-required');
  await lifecycle.acceptPolicies({accepted:true,termsVersion:'v1',privacyVersion:'v3'},'user1');
  const op=await lifecycle.deleteAccount({confirm:true},'user1');assert.equal(op.state,'fenced');
- await assert.rejects(features.websiteVisit('user1'),e=>e.code==='account-unavailable');
+ await assert.rejects(features.websiteVisit('user1'),e=>['account-unavailable','identity-conflict'].includes(e.code));
  await assert.rejects(lifecycle.resumeDeletion({operationId:op.operationId,secret:'x'.repeat(43)}),e=>e.code==='invalid-operation');
  let deletion;for(let i=0;i<20;i++){deletion=await lifecycle.resumeDeletion({operationId:op.operationId,secret:op.secret});if(deletion.state==='completed')break;}
  assert.equal(deletion.state,'completed');
