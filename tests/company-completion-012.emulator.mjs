@@ -25,7 +25,7 @@ async function rest(action,body){
 const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',documents:{
  terms:{kind:'website-terms',status:'test-fixture',version:'v1',effectiveDate:'2026-01-01',sha256:'a'.repeat(64),url:'https://example.test/terms'},
  privacy:{kind:'website-privacy',status:'test-fixture',version:'v2',effectiveDate:'2026-01-01',sha256:'b'.repeat(64),url:'https://example.test/privacy'}}};
-let uid;
+let uid,otherUid;
 try{
  const env={COMPANY_CUSTOMER_WEBSITE_ACHIEVEMENTS_ENABLED:'true',COMPANY_RELEASE_CONFIG:JSON.stringify({
   customerWebsiteAchievementsAuthorization:{mode:'website-events-v1',reference:'local-test-012',approvedAt:now}})};
@@ -60,7 +60,23 @@ try{
   data:{subject:'Local fixture',body:'Local only',category:'test',expiresAt:at+600000,
    audience:{kind:'account',accountId:id},attachments:[{id:'reward-0',kind:'pearls',amount:5}]}});
  assert.ok((await mail.mailbox(token)).messages.some(m=>m.id===message));
+ assert.deepEqual(await mail.mailAction(token,message,'delete'),{protected:true});
+ const otherEmail=randomUUID()+'@example.test',otherPassword='Local-test-'+randomUUID();
+ const other=await rest('signUp',{email:otherEmail,password:otherPassword,returnSecureToken:true});otherUid=other.localId;
+ await auth.updateUser(otherUid,{emailVerified:true});
+ const otherKey=uidIdentityKey(projectId,otherUid);
+ await db.doc('companyUidTestPermits/'+otherKey).set({enabled:true,expiresAt:now+600000});
+ await db.doc('pendingCompanyRegistrations/'+otherKey).set({uid:otherUid,state:'pendingVerification',expiresAt:now+600000,
+  firstName:'Other',lastName:'Tester',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'});
+ const otherLogin=await rest('signInWithPassword',{email:otherEmail,password:otherPassword,returnSecureToken:true});
+ await identity({},otherLogin.idToken);
+ await assert.rejects(()=>mail.mailAction(otherLogin.idToken,message,'claim'),e=>e.code==='not-found');
+ assert.ok(!(await mail.mailbox(otherLogin.idToken)).messages.some(m=>m.id===message));
+ // Reproduces the reviewed candidate's limitation. No page is visited here.
+ const asserted=await features.websiteVisit(otherLogin.idToken,'achievements-page');
+ assert.equal(asserted.duplicate,false);
  await mail.markRead(token,message);
+ assert.ok((await mail.mailbox(token)).messages.find(m=>m.id===message)?.readAt);
  const claims=await Promise.all(Array.from({length:4},()=>mail.mailAction(token,message,'claim')));
  assert.equal(claims.filter(c=>!c.duplicate).length,1);
  assert.equal((await db.doc('companyRewards/'+id).get()).data().available,20);
@@ -74,6 +90,6 @@ try{
  await assert.rejects(()=>auth.getUser(uid),e=>e.code==='auth/user-not-found');
  console.log('PASS: local password reset, isolated registration, award and mail deduplication, protected deletion denial and disposable deletion');
 }finally{
- if(uid)await auth.deleteUser(uid).catch(()=>{});
+ for(const id of [uid,otherUid])if(id)await auth.deleteUser(id).catch(()=>{});
  await deleteApp(app);
 }
