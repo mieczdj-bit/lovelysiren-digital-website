@@ -12,7 +12,13 @@ The search covered tracked and untracked source, including ignored files outside
 
 ## Published website
 
-The HTTPS sitemap and its ten pages returned HTTP 200. The account index and sign-in pages were also checked and returned HTTP 200. The only incorrect address appeared on https://lovelysirendigital.com/company.html, in both visible text and the mailto link. The published site still needs the corrected company page deployed. No production deployment was performed during this audit.
+The HTTPS sitemap and its ten pages returned HTTP 200. The account index and sign-in pages were also checked and returned HTTP 200. The only incorrect address appeared on https://lovelysirendigital.com/company.html, in both visible text and the mailto link.
+
+## Production correction
+
+Following Website Producer authorization, production commit `65ddcd2bfff020ce23e40e037923d4a670846b7f` was pushed to `main`. It changes only `company.html`, replacing the developer address in the link and visible text. Before deployment, twelve live HTML pages matched the production branch after line-ending normalization.
+
+The canonical HTTPS company page returned HTTP 200 and matched the production commit after line-ending normalization. Its visible developer address and mailto target both read `developer@lovelysirendigital.com`. The plural address was absent. The `contact`, `support`, `suggestions` and `privacy` mailto links and visible addresses remained unchanged. No account, Firebase, registration or reviewer settings were changed.
 
 ## Verification
 
