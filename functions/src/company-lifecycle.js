@@ -64,12 +64,15 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    await firestore.runTransaction(async tx=>{
     const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
     if(await deletionProtected(tx,a,record,protectedPlayer))fail(403,'controlled-player-protected');
+    const emailKey=hash(a.email.toLowerCase()),pending=(await tx.get(firestore.doc('pendingCustomerRegistrations/'+emailKey))).data();
+    const disposableEmailKey=pending?.purpose==='disposable-test'&&pending.uid===a.uid&&pending.lsid===record.lovelySirenId?emailKey:null;
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}
     tx.update(ref,{state:'closing',deletionOperation:operationId});
     if(subjectRef)tx.update(subjectRef,{state:'closing'});tx.update(uidRef,{state:'closing'});
-    tx.create(opRef,{lsid:record.lovelySirenId,uid:a.uid,secretHash:hash(secret),uidKey:a.uidKey,subjectKey:record.subjectKey,googleKey,state:'fenced',cleanupStage:0,createdAt:clock()});
+    tx.create(opRef,{lsid:record.lovelySirenId,uid:a.uid,secretHash:hash(secret),uidKey:a.uidKey,subjectKey:record.subjectKey,googleKey,
+     disposableEmailKey,state:'fenced',cleanupStage:0,createdAt:clock()});
    });
    // Return recovery authority before the external Auth side effect.
    return {operationId,state:'fenced',secret};
@@ -122,6 +125,9 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    }
    const nameRef=firestore.doc('companyUsernames/'+companyUsername(identity).toLowerCase()),name=(await tx.get(nameRef)).data();
    const indexRef=firestore.doc('companyProductIndex/'+current.lsid),index=(await tx.get(indexRef)).data()||{};
+   const pendingRef=/^[a-f0-9]{64}$/.test(current.disposableEmailKey||'')?
+    firestore.doc('pendingCustomerRegistrations/'+current.disposableEmailKey):null;
+   const pending=pendingRef?(await tx.get(pendingRef)).data():null;
    for(const [product,key] of Object.entries(index)){
     tx.delete(firestore.doc('productIdentityLinks/'+key));
     tx.delete(firestore.doc('companyProductOwners/'+hash(product+':'+current.lsid)));
@@ -131,6 +137,7 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     tx.delete(firestore.doc(collection+'/'+current.lsid));
    tx.delete(firestore.doc('pendingCompanyRegistrations/'+current.uidKey));
    tx.delete(firestore.doc('companyUidTestPermits/'+current.uidKey));
+   if(pending?.purpose==='disposable-test'&&pending.uid===current.uid&&pending.lsid===current.lsid)tx.delete(pendingRef);
    if(name?.lsid===current.lsid)tx.delete(nameRef);
    tx.set(identityRef,{lovelySirenId:current.lsid,state:'deleted',deletedAt:clock()});
    const googleKey=Object.hasOwn(current,'googleKey')?current.googleKey:current.subjectKey;
