@@ -19,7 +19,8 @@ export async function pruneTemporaryRecords(db,{now=Date.now(),limit=100,dryRun=
  if(!Number.isSafeInteger(now)||now<=RETENTION_GRACE_MS||!Number.isInteger(limit)||limit<1||limit>200||typeof dryRun!=='boolean')
   throw Error('Invalid cleanup bounds');
  const result={dryRun,collections:{}};
- for(const collection of TEMPORARY_COLLECTIONS){
+ // Pending customer registrations use the bounded application cleanup only.
+ for(const collection of [...TEMPORARY_COLLECTIONS,'pendingCustomerRegistrations']){
   const stats={seen:0,deleted:0,skipped:0};result.collections[collection]=stats;
   // Numeric expiry remains authoritative for legacy and new records.
   const page=await db.collection(collection).where('expiresAt','<=',now-RETENTION_GRACE_MS)

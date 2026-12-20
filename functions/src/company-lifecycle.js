@@ -9,19 +9,23 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
  const {authenticate,read,recent}=context;
  return {
   async profile(input,token){
-   fields(input,['displayName']);if(!('displayName' in input))fail(400,'invalid-input');const a=await authenticate(token);
+   fields(input,['displayName','selectedAvatarId']);if(!('displayName' in input)&&!('selectedAvatarId' in input))fail(400,'invalid-input');const a=await authenticate(token);
    if('selectedAvatarId' in input&&(typeof input.selectedAvatarId!=='string'||!/^[-a-z0-9]{1,64}$/.test(input.selectedAvatarId)))fail(400,'invalid-input');
    return firestore.runTransaction(async tx=>{
     const {record,ref}=await read(tx,a);const update={};
     assertEcosystemAccess(record,'profile');
-    const namePolicy=(await tx.get(firestore.doc('accountControls/features'))).data()?.displayNamePolicy||{};
-    const displayName=moderatedDisplayName(input.displayName,namePolicy);
-    update.displayName=displayName;
-    if('selectedAvatarId' in input){const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));if(!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
+    if('displayName' in input){const namePolicy=(await tx.get(firestore.doc('accountControls/features'))).data()?.displayNamePolicy||{};
+     update.displayName=moderatedDisplayName(input.displayName,namePolicy);}
+    if('selectedAvatarId' in input){const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+record.lovelySirenId))).data();
+     const owned=await tx.get(firestore.doc('avatarOwnership/'+record.lovelySirenId+'/items/'+input.selectedAvatarId));
+     if(!Object.hasOwn(inventory?.owned||{},input.selectedAvatarId)&&!owned.exists)fail(403,'avatar-not-owned');update.selectedAvatarId=input.selectedAvatarId;}
     tx.update(ref,{...update,updatedAt:clock()});return {lovelySirenId:record.lovelySirenId,...update};
    });
   },
-  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1'};});},
+  async readProfile(input,token){fields(input,[]);const a=await authenticate(token);return firestore.runTransaction(async tx=>{const {record:r}=await read(tx,a);
+   const inventory=(await tx.get(firestore.doc('companyAvatarInventory/'+r.lovelySirenId))).data();
+   const avatarIds=Object.keys(inventory?.owned||{}).filter(k=>/^[-a-z0-9]{1,64}$/.test(k));
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{
@@ -41,7 +45,8 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    // Google enrollment may replace the subject mapping after completion.
    await firestore.runTransaction(async tx=>{
     const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
-    if(protectedPlayer)fail(403,'controlled-player-protected');
+    const reviewer=(await tx.get(firestore.doc('reviewerAccessGrants/'+hash('rta:'+record.lovelySirenId)))).exists;
+    if(protectedPlayer||reviewer)fail(403,'controlled-player-protected');
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
     const old=await tx.get(opRef);if(old.exists){const prior=old.data();if(prior.uid!==a.uid||prior.lsid!==record.lovelySirenId||!['fenced','partial','deleting'].includes(prior.state))fail(409,'deletion-in-progress');tx.update(opRef,{secretHash:hash(secret)});return;}

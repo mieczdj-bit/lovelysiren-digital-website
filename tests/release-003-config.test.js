@@ -67,6 +67,14 @@ test('release preflight rejects templates, unsafe origins, identity reuse and en
  assert.deepEqual(validateRuntimeActivation(env,100),[]);
  assert.ok(validateRuntimeActivation(env,200).length);
  assert.ok(validateRuntimeActivation({...env,COMPANY_ADMIN_ENABLED:'true'},100).length);
+ const reviewerGates=['COMPANY_IDENTITY_ENABLED','COMPANY_LINKS_ENABLED','COMPANY_REVIEWER_ACCESS_ENABLED'];
+ const reviewerConfig={...c,serviceAudience:'https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi',
+  activationAuthorization:{reference:'reviewer-approval',expiresAt:200,gates:reviewerGates}};
+ const reviewerEnv={...env,...Object.fromEntries(GATES.map(k=>[k,reviewerGates.includes(k)?'true':'false'])),
+  COMPANY_RELEASE_CONFIG:JSON.stringify(reviewerConfig),IDENTITY_SERVICE_AUDIENCE:reviewerConfig.serviceAudience};
+ assert.deepEqual(validateRuntimeActivation(reviewerEnv,100),[]);
+ assert.ok(validateRuntimeActivation({...reviewerEnv,IDENTITY_SERVICE_AUDIENCE:c.serviceAudience,
+  COMPANY_RELEASE_CONFIG:JSON.stringify({...reviewerConfig,serviceAudience:c.serviceAudience})},100).length);
  assert.ok(validateRuntimeActivation({...env,COMPANY_IDENTITY_ENABLED:'false'},100).length);
  assert.ok(validateRuntimeActivation({...env,COMPANY_ADMIN_ORIGIN:'https://wrong.example.org'},100).length);
  for(const change of [{adminOrigin:'http://admin.example.org'},{customerOrigins:[c.adminOrigin]},{publicOrigins:['https://*.example.org']},

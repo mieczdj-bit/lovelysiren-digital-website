@@ -31,11 +31,36 @@ export function validCompanyBinding(a,u,r,g,closing=false){
   (g.state!=='active'&&!(closing&&g.state==='closing'))))return false;
  return true;
 }
-export async function readPrincipalPermit(tx,db,a,anchor,now=Date.now()){
+export async function readPrincipalPermit(tx,db,a,anchor,now=Date.now(),{allowEmailEnrollment=false}={}){
  const keys=[db.doc('companyUidTestPermits/'+a.uidKey)];
  if(a.googleKey)keys.push(db.doc('basicIdentityTestSubjects/'+a.googleKey));
  if(anchor&&anchor!==a.googleKey)keys.push(db.doc('basicIdentityTestSubjects/'+anchor));
- const snaps=await tx.getAll(...keys);
+ const snaps=await tx.getAll(...keys,db.doc('companyControlledAccounts/'+a.uidKey));
+ const durableSnapshot=snaps.at(-1),durable=durableSnapshot.data();
+ if(durableSnapshot.exists){
+  if(durable?.enabled!==true||durable.subjectKey!==anchor||
+   !['permanent-player','play-reviewer'].includes(durable.purpose)||
+   !/^lsid_[0-9a-f-]{36}$/.test(durable.lsid||''))return null;
+  const binding=(await tx.get(db.doc('firebaseIdentities/'+a.uidKey))).data();
+  if(binding?.subjectKey===anchor&&binding.lovelySirenId===durable.lsid)
+   return {enabled:true,purpose:durable.purpose,permanentAccess:true,lsid:durable.lsid};
+  return null;
+ }
  if(snaps[0].exists){const p=snaps[0].data();return p?.enabled===true&&Number.isFinite(p.expiresAt)&&p.expiresAt>now?p:null;}
- return snaps.map(s=>s.data()).find(p=>p?.enabled===true&&Number.isFinite(p.expiresAt)&&p.expiresAt>now)||null;
+ const subjectPermit=snaps.slice(0,-1).map(s=>s.data()).find(p=>p?.enabled===true&&Number.isFinite(p.expiresAt)&&p.expiresAt>now);
+ if(subjectPermit)return subjectPermit;
+ if(allowEmailEnrollment&&!anchor&&a.provider==='google.com'&&a.email&&a.googleKey){
+  const p=(await tx.get(db.doc('controlledEnrollmentEmails/'+identityHash(a.email.toLowerCase())))).data();
+  if(p?.enabled===true&&p.state==='available'&&p.purpose==='permanent-player'&&
+   Number.isSafeInteger(p.expiresAt)&&p.expiresAt>now&&typeof p.approvalReference==='string'&&
+   /^[A-Za-z0-9._-]{8,100}$/.test(p.approvalReference))
+   return {...p,emailEnrollment:true};
+ }
+ if(allowEmailEnrollment&&!anchor&&a.provider==='password'&&a.email){
+  const p=(await tx.get(db.doc('pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase())))).data();
+  if(p?.state==='prepared'&&Number.isSafeInteger(p.expiresAt)&&p.expiresAt>now&&
+   /^[A-Za-z0-9._-]{8,100}$/.test(p.approvalReference||''))
+   return {enabled:true,purpose:'play-reviewer',expiresAt:p.permitExpiresAt,approvalReference:p.approvalReference,emailEnrollment:true};
+ }
+ return null;
 }

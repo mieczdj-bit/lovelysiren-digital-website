@@ -16,6 +16,7 @@ export function createPasswordRegistration({firestore,auth,projectId,enabled=()=
  async function register(input,ip){
   if(!enabled())fail(503,'not-ready');
   const personal=validatePasswordRegistration(input,clock());
+  if(['mieczdj@gmail.com','developer@lovelysirendigital.com'].includes(personal.email))fail(403,'customer-registration-required');
   // Count attempts before looking up invitations. Never log the submitted fields.
   const bucket=Math.floor(clock()/600000),rate=firestore.doc('registrationRateLimits/'+identityHash(String(ip)+':'+bucket));
   await firestore.runTransaction(async tx=>{
@@ -30,6 +31,9 @@ export function createPasswordRegistration({firestore,auth,projectId,enabled=()=
    const c=control.data(),i=invite.data();
    if(enrollmentMode(c)!=='controlled-test'||!i||i.enabled!==true||!Number.isSafeInteger(i.expiresAt)||i.expiresAt<=clock()||
     i.emailHash!==identityHash(personal.email)||!['available','reserved'].includes(i.state))fail(403,'registration-denied');
+   if(i.purpose==='play-reviewer'&&(!/^[A-Za-z0-9._-]{8,100}$/.test(i.approvalReference||'')||
+    !Number.isSafeInteger(i.permitExpiresAt)||i.permitExpiresAt<i.expiresAt||
+    i.permitExpiresAt>clock()+90*86400000))fail(403,'registration-denied');
    const docs=publishedPolicies(c.policy,clock());
    if(input.accepted!==true||input.termsVersion!==docs.terms.version||input.privacyVersion!==docs.privacy.version)fail(403,'consent-required');
    if(i.state==='reserved'){
@@ -40,7 +44,9 @@ export function createPasswordRegistration({firestore,auth,projectId,enabled=()=
    tx.create(firestore.doc('pendingCompanyRegistrations/'+uidKey),{uid:proposedUid,...personal,
     accepted:true,termsVersion:docs.terms.version,privacyVersion:docs.privacy.version,
     state:'pendingVerification',expiresAt:clock()+86400000,createdAt:clock(),lastSendAt:0});
-   tx.create(firestore.doc('companyUidTestPermits/'+uidKey),{enabled:true,purpose:i.purpose||'controlled-test',expiresAt:i.expiresAt});
+   tx.create(firestore.doc('companyUidTestPermits/'+uidKey),{enabled:true,purpose:i.purpose||'controlled-test',
+    ...(i.purpose==='play-reviewer'?{approvalReference:i.approvalReference}:{}),
+    expiresAt:i.purpose==='play-reviewer'?i.permitExpiresAt:i.expiresAt});
    return {uid:proposedUid,uidKey,retry:false};
   });
   // A reservation owns one randomly generated UID. Never update an existing

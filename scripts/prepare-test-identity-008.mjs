@@ -11,6 +11,8 @@ const privatePath=realpathSync(file),rel=relative(realpathSync('.'),privatePath)
 if(!rel||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('Configuration must be outside Git');
 const c=JSON.parse(readFileSync(privatePath,'utf8'));
 if(typeof c.expectedEmail!=='string'||!/^\S+@[^\s@]+\.[^\s@]+$/.test(c.expectedEmail))throw Error('Expected Google email required');
+if(['mieczdj@gmail.com','developer@lovelysirendigital.com'].includes(c.expectedEmail.trim().toLowerCase()))
+ throw Error('Release 009C designated accounts must register through the customer website');
 const purpose=c.purpose||'controlled-test';
 if(!['controlled-test','play-reviewer','permanent-player'].includes(purpose))throw Error('Invalid permit purpose');
 if(purpose==='permanent-player'&&c.expectedEmail.toLowerCase()==='lovelysirendigital@gmail.com')throw Error('Administrator cannot be a player');

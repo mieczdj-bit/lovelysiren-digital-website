@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Controlled reviewer setup</title>
+<h1>Controlled reviewer setup</h1><p>Enrollment requires a private, email-bound invitation.</p>
+<form id="login"><h2>Email and password sign-in</h2>
+<label>Email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<form id="register"><h2>One-time enrollment</h2>
+<label>Invitation <input name="invitation" autocomplete="off" required></label>
+<label>Email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="15" required></label>
+<label>First name <input name="firstName" required maxlength="80"></label>
+<label>Last name <input name="lastName" required maxlength="80"></label>
+<label>Date of birth <input name="birthDate" type="date" required></label>
+<label><input name="accepted" type="checkbox" required> I meet the age requirement and accept the <a href="https://lovelysirendigital.com/terms.html">Terms</a> and <a href="https://lovelysirendigital.com/privacy.html">Privacy Policy</a>.</label>
+<button>Register with invitation</button></form>
+<button id="verify">Check email verification and initialize</button> <button id="resend">Resend verification</button>
+<form id="upgrade"><h2>Full membership</h2><label><input name="accepted" type="checkbox" required> I accept the current membership policies.</label>
+<label>Email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Complete membership upgrade</button></form>
+<button id="resolve">Check company identity</button> <button id="logout">Sign out</button>
+<p id="status" role="status"></p><script type="module" src="./client.js"></script></html>

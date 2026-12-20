@@ -6,7 +6,18 @@ const fail=(status,code)=>{throw new AdminError(status,code)};
 const permissions={administrator:['portal','mail','releases','products','catalog'],mailEditor:['portal','mail'],releaseEditor:['portal','releases','products']};
 export const phoneFingerprint=phone=>digest('admin-phone:'+phone);
 export const maskPhone=phone=>typeof phone==='string'&&/^\+[1-9]\d{7,14}$/.test(phone)?'••• '+phone.slice(-4):'Verified phone';
-export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.now,verifyMfa=(t,u,p)=>{
+export function adminRoleDeadline(p,u,now,permanentReference){
+ if(!p?.enabled||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r]))return 0;
+ if(p.authorizationMode==='permanent'){
+  return permanentReference&&p.authorizationReference===permanentReference&&
+   p.roles.length===1&&p.roles[0]==='administrator'&&
+   u?.email?.toLowerCase()==='lovelysirendigital@gmail.com'&&u.emailVerified&&!u.disabled&&
+   u.providerData?.some(v=>v.providerId==='google.com')?Infinity:0;
+ }
+ if(p.authorizationMode&&p.authorizationMode!=='temporary')return 0;
+ return Number.isFinite(p.sessionExpiresAt)&&p.sessionExpiresAt>now?p.sessionExpiresAt:0;
+}
+export function createAdminAuth({db,auth,projectId,enabled=()=>false,permanentReference=()=>null,clock=Date.now,verifyMfa=(t,u,p)=>{
  const factor=u.multiFactor?.enrolledFactors?.find(f=>f.uid===t.firebase?.second_factor_identifier&&f.factorId==='phone');
  return t.firebase?.sign_in_second_factor==='phone'&&!!factor?.phoneNumber&&p?.phoneHash===phoneFingerprint(factor.phoneNumber);
 },verifySessionFactor=(u,s,p)=>{
@@ -25,10 +36,11 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   if(t.aud!==projectId||!/^[-a-zA-Z0-9_]{1,128}$/.test(t.uid)||t.firebase?.tenant||!verifyProvider(t)||u.disabled||!u.emailVerified)fail(403,'not-authorized');
   const now=clock();if(!Number.isFinite(t.auth_time)||t.auth_time*1000>now||now-t.auth_time*1000>(recent?300000:28800000))fail(401,'recent-login-required');
   const p=(await db.doc('adminPermissions/'+t.uid).get()).data();
-  if(!p?.enabled||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r])||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=now)fail(403,'not-authorized');
+  const deadline=adminRoleDeadline(p,u,now,permanentReference());
+  if(!deadline)fail(403,'not-authorized');
   if(!await throttle('verify:'+t.uid,20,300000))fail(429,'try-later');
   if(!verifyMfa(t,u,p))fail(403,'mfa-required');
-  return {uid:t.uid,authTime:t.auth_time*1000,permission:p,factorUid:t.firebase?.second_factor_identifier||null};
+  return {uid:t.uid,authTime:t.auth_time*1000,permission:p,deadline,factorUid:t.firebase?.second_factor_identifier||null};
  }
  async function start(token){
   const v=await verified(token,true),secret=randomBytes(32).toString('base64url'),now=clock(),ref=db.doc('adminSessions/'+digest(secret));
@@ -37,9 +49,9 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
    const exchange=db.doc('adminAuthExchanges/'+v.uid),previous=(await tx.get(exchange)).data();
    if(previous&&previous.authTime>=v.authTime)fail(401,'fresh-mfa-required');
    tx.set(exchange,{authTime:v.authTime});
-   tx.create(ref,{uid:v.uid,factorUid,authTime:v.authTime,...expirationFields(Math.min(now+3600000,v.permission.sessionExpiresAt)),lastActivityAt:now,createdAt:now});audit(tx,v.uid,'login');
+   tx.create(ref,{uid:v.uid,factorUid,authTime:v.authTime,...expirationFields(Math.min(now+3600000,v.deadline)),lastActivityAt:now,createdAt:now});audit(tx,v.uid,'login');
   });
-  return {secret,expiresAt:Math.min(now+3600000,v.permission.sessionExpiresAt)};
+  return {secret,expiresAt:Math.min(now+3600000,v.deadline)};
  }
  // Preflight reveals only whether this verified Google identity may proceed.
  // It never creates a session and never substitutes for SMS verification.
@@ -48,7 +60,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   let t,u;try{t=await auth.verifyIdToken(token,true);u=await auth.getUser(t.uid)}catch{fail(401,'sign-in-required')}
   if(t.aud!==projectId||!/^[-a-zA-Z0-9_]{1,128}$/.test(t.uid||'')||t.firebase?.tenant||!verifyProvider(t)||u.disabled||!u.emailVerified)fail(403,'not-authorized');
   const p=(await db.doc('adminPermissions/'+t.uid).get()).data();
-  if(!p?.enabled||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=clock()||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r])){
+  if(!adminRoleDeadline(p,u,clock(),permanentReference())){
    await failed(token);fail(403,'access-denied');
   }
   return {eligible:true};
@@ -58,7 +70,7 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   let t,u;try{t=await auth.verifyIdToken(token,true);u=await auth.getUser(t.uid)}catch{fail(401,'sign-in-required')}
   if(t.aud!==projectId||t.firebase?.tenant||!verifyProvider(t)||u.disabled||!u.emailVerified||!Number.isFinite(t.auth_time)||clock()-t.auth_time*1000>300000||t.auth_time*1000>clock())fail(403,'not-authorized');
   const p=(await db.doc('adminPermissions/'+t.uid).get()).data();
-  if(!p?.enabled||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=clock()||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r]))fail(403,'not-authorized');
+  if(!adminRoleDeadline(p,u,clock(),permanentReference()))fail(403,'not-authorized');
   if(!await throttle('enroll:'+t.uid,5,300000))fail(429,'try-later');
   if(typeof phoneNumber!=='string'||!/^\+[1-9]\d{7,14}$/.test(phoneNumber)||p.phoneHash!==phoneFingerprint(phoneNumber))fail(403,'approved-phone-required');
   await db.runTransaction(async tx=>audit(tx,t.uid,'mfa-enrollment-authorized'));
@@ -74,9 +86,10 @@ export function createAdminAuth({db,auth,projectId,enabled=()=>false,clock=Date.
   const s=(await db.doc('adminSessions/'+digest(secret)).get()).data(),now=clock();
   if(!s||s.revoked||!validExpiration(s.expiresAt,now)||!Number.isSafeInteger(s.authTime)||s.authTime>now||!Number.isSafeInteger(s.lastActivityAt)||s.lastActivityAt>now||now-s.lastActivityAt>=1800000)fail(401,'admin-session-expired');
   const p=(await db.doc('adminPermissions/'+s.uid).get()).data();
-  if(!p?.enabled||!Number.isFinite(p.sessionExpiresAt)||p.sessionExpiresAt<=now||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r]?.includes(capability)))fail(403,'not-authorized');
+  if(!p?.enabled||!Array.isArray(p.roles)||!p.roles.some(r=>permissions[r]?.includes(capability)))fail(403,'not-authorized');
   // Disabled users and revoked Google sessions must lose access even before cookie expiry.
   let u;try{u=await auth.getUser(s.uid)}catch{fail(401,'sign-in-required')}
+  if(!adminRoleDeadline(p,u,now,permanentReference()))fail(403,'not-authorized');
   if(u.disabled||!u.emailVerified||u.tokensValidAfterTime&&Date.parse(u.tokensValidAfterTime)>s.authTime)fail(401,'sign-in-required');
   if(!verifySessionFactor(u,s,p))fail(401,'mfa-required');
   if(sensitive&&now-s.authTime>300000)fail(401,'recent-login-required');

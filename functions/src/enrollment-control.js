@@ -7,13 +7,16 @@ export function enrollmentMode(control,publicEnabled=process.env.COMPANY_PUBLIC_
  return null;
 }
 export function enrollmentPermit(mode,permit,now){
- return mode==='production-approved'||mode==='controlled-test'&&permit?.enabled===true&&Number.isFinite(permit.expiresAt)&&permit.expiresAt>now;
+ return mode==='production-approved'||mode==='controlled-test'&&permit?.enabled===true&&
+  (permit.permanentAccess===true&&['permanent-player','play-reviewer'].includes(permit.purpose)||
+   Number.isFinite(permit.expiresAt)&&permit.expiresAt>now);
 }
 
 // Permanent players retain their identity during controlled acceptance.
 // Ordinary account deletion becomes available after approved public transition.
 export function protectedDuringAcceptance(mode,permit){
- return mode==='controlled-test'&&permit?.purpose==='permanent-player';
+ return permit?.permanentAccess===true&&['permanent-player','play-reviewer'].includes(permit.purpose)||
+  mode==='controlled-test'&&['permanent-player','play-reviewer'].includes(permit?.purpose);
 }
 
 // Separate, expiring administrator bootstrap authorization. It grants an Auth

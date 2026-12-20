@@ -36,7 +36,10 @@ test('current Website Privacy v1.2 source, live HTML and publication registry ma
 
 test('published pages and RTA integration files preserve their approved baselines', () => {
   for (const file of ['privacy.html', 'terms.html', 'games/road-trip-arcade-privacy.html', 'delete-account.html', 'CNAME', 'company.html', 'support.html', 'functions/src/identity-service-auth.js', 'functions/src/identity.js', 'functions/src/lifecycle.js']) {
-    assert.equal(read(file), execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'), file);
+    let expected = execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
+    // The approved developer contact correction followed the historical baseline.
+    if (file === 'company.html') expected = expected.replaceAll('developers@lovelysirendigital.com', 'developer@lovelysirendigital.com');
+    assert.equal(read(file), expected, file);
   }
   assert.equal(read('index.html'), execFileSync('git', ['show', 'f057c65d4e1baaf33475e987d043857d41b1f265:index.html'], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'));
   assert.equal(existsSync(path.join(root, 'games/road-trip-arcade-privacy.html')), true);

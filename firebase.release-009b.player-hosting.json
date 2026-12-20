@@ -1,0 +1,17 @@
+{
+  "hosting": {
+    "site": "lovelysiren-account",
+    "public": "work/release-009b-player",
+    "headers": [{
+      "source": "**",
+      "headers": [
+        {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
+        {"key": "Cache-Control", "value": "no-store"}
+      ]
+    }],
+    "rewrites": [{
+      "source": "/api/company/**",
+      "function": {"functionId": "lovelysirenCompanyIdentityApi", "region": "us-central1"}
+    }]
+  }
+}

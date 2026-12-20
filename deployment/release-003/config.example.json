@@ -23,7 +23,8 @@
   "PURCHASE_LINKS_ENABLED": false,
   "COMPANY_PORTAL_ENABLED": false,
   "COMPANY_ADMIN_ENABLED": false,
-  "COMPANY_PUBLIC_READ_ENABLED": false
+  "COMPANY_PUBLIC_READ_ENABLED": false,
+  "COMPANY_REVIEWER_ACCESS_ENABLED": false
  },
  "reviewEvidence": {
   "projectOwnership": null,

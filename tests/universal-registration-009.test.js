@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {createPasswordRegistration} from '../functions/src/password-registration.js';
+import {createCustomerRegistration} from '../functions/src/customer-registration.js';
 import {createUniversalIdentity} from '../functions/src/universal-identity.js';
 import {createAccountContext} from '../functions/src/company-context.js';
 import {createCompanyLifecycle} from '../functions/src/company-lifecycle.js';
@@ -68,6 +69,58 @@ test('password registration requires invitation, verification and consent; retri
  const record=f.data.get('lovelySirenIdentities/'+first.lovelySirenId);
  assert.match(record.displayName,/^Player_[0-9a-f]{8}$/);assert.ok(record.companyUsername);
  assert.equal([...f.data.keys()].filter(k=>k.startsWith('companyAvatarInventory/')).length,1);
+});
+
+test('reviewer invitation uses a separate bounded reusable access window',async()=>{
+ const f=fixture(),invitation=randomBytes(32).toString('base64url');
+ const path='registrationInvitations/'+identityHash(invitation),base={enabled:true,state:'available',purpose:'play-reviewer',
+  emailHash:identityHash(fields.email),expiresAt:now+3600000};
+ f.data.set(path,base);
+ await assert.rejects(()=>f.registration.register({...fields,invitation},'ip'),e=>e.code==='registration-denied');
+ f.data.set(path,{...base,permitExpiresAt:now+30*86400000,approvalReference:'reviewer-test-009c'});
+ await f.registration.register({...fields,invitation},'ip');
+ const user=[...f.users.values()][0],permit=f.data.get('companyUidTestPermits/'+uidIdentityKey(projectId,user.uid));
+ assert.equal(permit.purpose,'play-reviewer');assert.equal(permit.expiresAt,now+30*86400000);
+});
+
+test('customer password preparation creates no Auth user and consumes consent after native verification',async()=>{
+ const f=fixture(),invitation=randomBytes(32).toString('base64url');
+ f.data.set('registrationInvitations/'+identityHash(invitation),{enabled:true,state:'available',purpose:'play-reviewer',
+  emailHash:identityHash(fields.email),expiresAt:now+3600000,permitExpiresAt:now+86400000,approvalReference:'reviewer-test-009c'});
+ const prepare=createCustomerRegistration({firestore:f.db,enabled:()=>true,clock:()=>now});
+ const {password,...input}=fields;
+ assert.deepEqual(await prepare({...input,invitation},'ip'),{state:'ready-for-signup'});
+ assert.equal(f.users.size,0);
+ const user=await f.auth.createUser({uid:'native-user',email:fields.email,emailVerified:false});
+ await assert.rejects(()=>f.initialize({},user.uid+'|password'),e=>e.code==='email-verification-required');
+ user.emailVerified=true;
+ const result=await f.initialize({},user.uid+'|password');
+ const durable=f.data.get('companyControlledAccounts/'+uidIdentityKey(projectId,user.uid));
+ assert.equal(durable.lsid,result.lovelySirenId);assert.equal(durable.purpose,'play-reviewer');
+ assert.equal(f.data.get('pendingCustomerRegistrations/'+identityHash(fields.email)).state,'consumed');
+ assert.equal((await f.initialize({},user.uid+'|password')).created,false);
+});
+
+test('verified Google customer consumes only its approved email permit at initialization',async()=>{
+ const f=fixture(),email='google@example.test',key='controlledEnrollmentEmails/'+identityHash(email);
+ f.data.set(key,{enabled:true,state:'available',purpose:'permanent-player',expiresAt:now+3600000,approvalReference:'player-test-009c'});
+ const user=await f.auth.createUser({uid:'google-user',email,emailVerified:true});
+ user.providerData=[{providerId:'google.com',uid:'12345678901234567890'}];
+ const token=user.uid+'|google.com';
+ const result=await f.initialize({firstName:'Test',lastName:'Player',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'},token);
+ assert.equal(f.data.get(key).state,'consumed');
+ assert.equal(f.data.get('companyControlledAccounts/'+uidIdentityKey(projectId,user.uid)).lsid,result.lovelySirenId);
+});
+
+test('customer profile selects only owned avatars without changing identity',async()=>{
+ const f=fixture(),{user,token}=await register(f,'permanent-player');user.emailVerified=true;
+ const initial=await f.initialize({},token),lifecycle=createCompanyLifecycle({...f.opts,context:f.context});
+ const profile=await lifecycle.readProfile({},token);
+ assert.deepEqual(profile.avatarIds,['cartoon-1']);
+ await assert.rejects(()=>lifecycle.profile({selectedAvatarId:'unowned'},token),e=>e.code==='avatar-not-owned');
+ const updated=await lifecycle.profile({selectedAvatarId:'cartoon-1'},token);
+ assert.equal(updated.lovelySirenId,initial.lovelySirenId);
+ assert.equal(updated.selectedAvatarId,'cartoon-1');
 });
 test('password-first account links Google with recent proof and preserves identity',async()=>{
  const f=fixture(),{user,token}=await register(f);user.emailVerified=true;

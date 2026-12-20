@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Controlled player acceptance</title>
+<h1>Controlled player acceptance</h1>
+<p>Use the approved permanent player account. Enrollment requires an active server permit.</p>
+<button id="login">Sign in with Google</button> <button id="logout">Sign out</button>
+<form id="enroll" hidden><h2>Company identity</h2>
+<label>First name <input name="firstName" required maxlength="80"></label>
+<label>Last name <input name="lastName" required maxlength="80"></label>
+<label>Date of birth <input name="birthDate" type="date" required></label>
+<label><input name="accepted" type="checkbox" required> I am at least 18 and accept the <a href="https://lovelysirendigital.com/terms.html">Terms</a> and <a href="https://lovelysirendigital.com/privacy.html">Privacy Policy</a>.</label>
+<button>Create Basic identity</button></form>
+<section id="profile" hidden><h2>Profile</h2><p id="identity"></p>
+<form id="display"><label>Display name <input name="displayName" required maxlength="40"></label><button>Save display name</button></form>
+<h2>Optional Full membership</h2>
+<form id="upgrade"><label><input name="accepted" type="checkbox" required> I accept the current membership policies.</label>
+<label>Account email <input name="email" type="email" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="15" required></label>
+<button>Prepare upgrade and link password</button></form>
+<form id="complete" hidden><label>Confirm password <input name="password" type="password" autocomplete="current-password" required></label><button>Complete upgrade</button></form>
+</section><p id="status" role="status"></p><script type="module" src="/client.js"></script></html>

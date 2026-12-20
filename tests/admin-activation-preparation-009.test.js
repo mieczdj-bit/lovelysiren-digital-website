@@ -28,5 +28,26 @@ test('admin preparation creates a private, non-overwriting admin-only environmen
   assert.notEqual(run().status,0);assert.equal(readFileSync(out,'utf8'),env);
   unlinkSync(out);config.activationAuthorization.gates.push('BASIC_IDENTITY_ENABLED');writeFileSync(input,JSON.stringify(config));
   assert.notEqual(run().status,0);assert.equal(existsSync(out),false);
+  const player=()=>spawnSync(process.execPath,['scripts/prepare-player-activation-009.mjs',input,out],{encoding:'utf8'});
+  config.activationAuthorization.gates=['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED'];
+  writeFileSync(input,JSON.stringify(config));assert.equal(player().status,0);
+  const playerEnv=readFileSync(out,'utf8');assert.ok(playerEnv.includes("COMPANY_ADMIN_ENABLED='false'"));
+  assert.ok(playerEnv.includes("COMPANY_PUBLIC_ENROLLMENT_ENABLED='false'"));
+  assert.ok(playerEnv.includes("COMPANY_IDENTITY_ENABLED='true'"));
+  unlinkSync(out);config.activationAuthorization.gates.push('COMPANY_ADMIN_ENABLED');writeFileSync(input,JSON.stringify(config));
+  assert.notEqual(player().status,0);
+  const combined=()=>spawnSync(process.execPath,['scripts/prepare-player-activation-009.mjs',input,out,'--preserve-admin'],{encoding:'utf8'});
+  assert.equal(combined().status,0);assert.ok(readFileSync(out,'utf8').includes("COMPANY_ADMIN_ENABLED='true'"));
+  unlinkSync(out);config.activationAuthorization.gates.push('COMPANY_FEATURES_ENABLED');writeFileSync(input,JSON.stringify(config));
+  assert.notEqual(player().status,0);assert.equal(existsSync(out),false);
+  assert.notEqual(combined().status,0);assert.equal(existsSync(out),false);
+  config.serviceAudience='https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi';
+  config.serviceCallers=[{subject:'123456789',email:'rta@road-trip-arcade.iam.gserviceaccount.com',product:'rta'}];
+  config.activationAuthorization.gates=['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_LINKS_ENABLED','COMPANY_REVIEWER_ACCESS_ENABLED'];
+  writeFileSync(input,JSON.stringify(config));
+  const reviewer=()=>spawnSync(process.execPath,['scripts/prepare-reviewer-activation-009b.mjs',input,out],{encoding:'utf8'});
+  assert.equal(reviewer().status,0);assert.ok(readFileSync(out,'utf8').includes("PURCHASE_LINKS_ENABLED='false'"));
+  unlinkSync(out);config.activationAuthorization.gates.push('PURCHASE_LINKS_ENABLED');writeFileSync(input,JSON.stringify(config));
+  assert.notEqual(reviewer().status,0);assert.equal(existsSync(out),false);
  }finally{if(existsSync(out))unlinkSync(out);if(existsSync(input))unlinkSync(input);rmdirSync(dir);}
 });

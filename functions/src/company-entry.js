@@ -14,6 +14,7 @@ import {createGoogleBasicIdentity} from './google-basic-identity.js';
 import {createMembershipUpgrade} from './membership-upgrade.js';
 import {createPurchaseLinks} from './purchase-links.js';
 import {createPurchaseRestore} from './purchase-restore.js';
+import {createReviewerAccess} from './reviewer-access.js';
 import {createCompanyResolver} from './company-resolver.js';
 import {createAccountContext} from './company-context.js';
 import {createCompanyLifecycle} from './company-lifecycle.js';
@@ -27,15 +28,18 @@ import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
-import {validateRuntimeActivation} from './release-configuration.js';
+import {validateRuntimeActivation,releaseGateEnabled,permanentAdminReference} from './release-configuration.js';
 import {userTransport} from './user-transport.js';
-import {createPasswordRegistration} from './password-registration.js';
+import {createCustomerRegistration} from './customer-registration.js';
+import {controlledSignupAllowed} from './controlled-signup-policy.js';
 import {createProviderLinking} from './provider-linking.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
-const activationValid=()=>local||validateRuntimeActivation(process.env).length===0;
+const activationValid=()=>local||validateRuntimeActivation(process.env,Date.now(),{allowExpiredTemporary:true}).length===0;
+const gateEnabled=gate=>local?process.env[gate]==='true':releaseGateEnabled(process.env,gate);
+const permanentReference=()=>{try{return permanentAdminReference(JSON.parse(process.env.COMPANY_RELEASE_CONFIG||''));}catch{return null;}};
 if(!local){
- const errors=validateRuntimeActivation(process.env);
+ const errors=validateRuntimeActivation(process.env,Date.now(),{allowExpiredTemporary:true});
  if(errors.length)throw Error('Unsafe company activation configuration: '+errors.join('; '));
 }
 const project=process.env.LOVELYSIREN_FIREBASE_PROJECT_ID;
@@ -47,27 +51,28 @@ if(!local&&(!validAccount(process.env.COMPANY_ADMIN_SERVICE_ACCOUNT)||!validAcco
 const app=getApps()[0]||initializeApp({projectId:project});
 const firestore=getFirestore(app),auth=getAuth(app);
 const options={region:'us-central1',minInstances:0,maxInstances:1,timeoutSeconds:30,memory:'256MiB',...(process.env.ACCOUNT_API_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_API_SERVICE_ACCOUNT}:{})};
-const enabled=()=>process.env.BASIC_IDENTITY_ENABLED==='true';
-const identityEnabled=()=>process.env.COMPANY_IDENTITY_ENABLED==='true';
+const enabled=()=>gateEnabled('BASIC_IDENTITY_ENABLED');
+const identityEnabled=()=>gateEnabled('COMPANY_IDENTITY_ENABLED');
 const basic=createGoogleBasicIdentity({firestore,auth,projectId:project,enabled});
 const membership=createMembershipUpgrade({firestore,auth,projectId:project,enabled});
 let callers;try{callers=JSON.parse(process.env.IDENTITY_SERVICE_CALLERS||'[]');}catch{callers=[];}
-const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>process.env.PURCHASE_LINKS_ENABLED==='true'});
-const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>process.env.PURCHASE_LINKS_ENABLED==='true'});
+const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
+const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
 const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled:identityEnabled});
 const context=createAccountContext({firestore,auth,projectId:project,enabled:identityEnabled});
-const registration=createPasswordRegistration({firestore,auth,projectId:project,enabled});
+const registration=createCustomerRegistration({firestore,enabled});
 const providerLinks=createProviderLinking({firestore,auth,projectId:project,context,enabled:identityEnabled});
 const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
-const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
-const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
-const sharing=createAchievementSharing({db:firestore,context,enabled:()=>process.env.COMPANY_FEATURES_ENABLED==='true'});
-const portal=createCustomerPortal({firestore,context,enabled:()=>process.env.COMPANY_PORTAL_ENABLED==='true'});
-const links=createProductLinking({firestore,context,authorizeService,enabled:()=>process.env.COMPANY_LINKS_ENABLED==='true'});
-const lifecycleEnabled=()=>process.env.COMPANY_LIFECYCLE_ENABLED==='true';
-const adminEnabled=()=>process.env.COMPANY_ADMIN_ENABLED==='true';
-const adminAuth=createAdminAuth({db:firestore,auth,projectId:project,enabled:adminEnabled});
+const reviewerAccess=createReviewerAccess({firestore,auth,projectId:project,authorizeService,enabled:()=>gateEnabled('COMPANY_REVIEWER_ACCESS_ENABLED')});
+const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
+const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
+const sharing=createAchievementSharing({db:firestore,context,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
+const portal=createCustomerPortal({firestore,context,enabled:()=>gateEnabled('COMPANY_PORTAL_ENABLED')});
+const links=createProductLinking({firestore,context,authorizeService,enabled:()=>gateEnabled('COMPANY_LINKS_ENABLED')});
+const lifecycleEnabled=()=>gateEnabled('COMPANY_LIFECYCLE_ENABLED');
+const adminEnabled=()=>gateEnabled('COMPANY_ADMIN_ENABLED');
+const adminAuth=createAdminAuth({db:firestore,auth,projectId:project,enabled:adminEnabled,permanentReference});
 const adminPortal=createAdminPortal({db:firestore,sessionAuth:adminAuth,enabled:adminEnabled});
 const catalogAdmin=createEcosystemAdmin({db:firestore,authorize:adminPortal.authorize});
 const adminDelivery=createAdminDelivery({db:firestore});
@@ -85,7 +90,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  try{
   if(!activationValid())throw new AccountError(503,'not-ready');
   const path=req.path.replace(/^\/api\/company\//,'').replace(/^\/+|\/+$/g,'');
-  if(path==='registration.password.v1'){
+  if(path==='registration.prepare.v1'){
    if(!enabled())throw new AccountError(503,'not-ready');
    let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
    const origin=req.get('Origin');
@@ -96,7 +101,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    }else if(req.get('Cookie'))throw new AccountError(403,'not-authorized');
    if(req.method==='OPTIONS'&&origin)return res.status(204).send('');
    if(req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(400,'invalid-input');
-   return res.json(await registration.register(req.body,req.ip||'unknown'));
+   return res.json(await registration(req.body,req.ip||'unknown'));
   }
   if(path==='identity.basic.v1'&&!enabled())throw new AccountError(503,'not-ready');
   if(path==='account.delete-resume.v1'){
@@ -107,6 +112,10 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
    if(path==='ecosystem.game.v1')return res.json(await gameEcosystem(req.body,req.get('Authorization')));
    return res.json(await (path==='features.ingest.v1'?features.ingest(req.body,req.get('Authorization')):links.complete(req.body,req.get('Authorization'))));
+  }
+  if(path==='reviewer.access.v1'){
+   if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
+   return res.json(await reviewerAccess(req.body,req.get('Authorization')));
   }
   if(['purchase.apply.v1','purchase.restore.v1'].includes(path)){
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
@@ -127,20 +136,19 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
   const lifecycleRoutes=['profile.read.v1','profile.update.v1','policy.accept.v1','account.delete.v1'];
   const featureRoutes=['features.profile.v1','avatar.select.v1','avatar.standard.v1','achievement.website-visit.v1'];
   const portalRoutes=['portal.account.v1','portal.mail.v1','portal.mail-read.v1','portal.read-changes.v1','portal.releases.v1','portal.features-page.v1','portal.mail-action.v1','portal.mail-bulk.v1','portal.mail-page-action.v1'];
-  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','registration.status.v1','registration.resend.v1','provider.google-prepare.v1','provider.google-complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes,'achievement.share.v1'].includes(path))throw new AccountError(404,'not-found');
+  if(!['identity.basic.v1','identity.resolve.v1','membership.prepare.v1','membership.complete.v1','provider.google-prepare.v1','provider.google-complete.v1','product.link.challenge.v1',...lifecycleRoutes,...featureRoutes,...portalRoutes,'achievement.share.v1'].includes(path))throw new AccountError(404,'not-found');
   if(['membership.prepare.v1','membership.complete.v1'].includes(path)&&!enabled())throw new AccountError(503,'not-ready');
   if(path.startsWith('registration.')&&!enabled())throw new AccountError(503,'not-ready');
   if(path.startsWith('provider.')&&!identityEnabled())throw new AccountError(503,'not-ready');
   if(path==='identity.resolve.v1'&&!identityEnabled())throw new AccountError(503,'not-ready');
-  if(path==='product.link.challenge.v1'&&process.env.COMPANY_LINKS_ENABLED!=='true')throw new AccountError(503,'not-ready');
-  if(portalRoutes.includes(path)&&process.env.COMPANY_PORTAL_ENABLED!=='true')throw new AccountError(503,'not-ready');
-  if(path==='achievement.share.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
-  if(path==='portal.features-page.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(path==='product.link.challenge.v1'&&!gateEnabled('COMPANY_LINKS_ENABLED'))throw new AccountError(503,'not-ready');
+  if(portalRoutes.includes(path)&&!gateEnabled('COMPANY_PORTAL_ENABLED'))throw new AccountError(503,'not-ready');
+  if(path==='achievement.share.v1'&&!gateEnabled('COMPANY_FEATURES_ENABLED'))throw new AccountError(503,'not-ready');
+  if(path==='portal.features-page.v1'&&!gateEnabled('COMPANY_FEATURES_ENABLED'))throw new AccountError(503,'not-ready');
   if(lifecycleRoutes.includes(path)&&!lifecycleEnabled())throw new AccountError(503,'not-ready');
-  if(featureRoutes.includes(path)&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(featureRoutes.includes(path)&&!gateEnabled('COMPANY_FEATURES_ENABLED'))throw new AccountError(503,'not-ready');
   await throttle(bearer.slice(7));
   const token=bearer.slice(7);
-  if(path==='registration.status.v1'||path==='registration.resend.v1')return res.json(await registration.status(token,path==='registration.resend.v1'));
   if(path==='provider.google-prepare.v1')return res.json(await providerLinks.prepare(token));
   if(path==='provider.google-complete.v1')return res.json(await providerLinks.complete(req.body,token));
   const routes={'achievement.share.v1':()=>sharing.create(token,req.body.key),'portal.account.v1':()=>portal.account(token),'portal.mail-action.v1':()=>portal.mailAction(token,req.body.id,req.body.kind),'portal.mail-page-action.v1':()=>portal.mailPageAction(token,req.body.kind,req.body.after),'portal.mail-bulk.v1':()=>portal.mailBulk(token,req.body.ids,req.body.kind),'portal.mail.v1':()=>portal.mailbox(token,req.body.after),'portal.mail-read.v1':()=>portal.markRead(token,req.body.id),'portal.read-changes.v1':()=>portal.readChanges(token,req.body.after),'portal.releases.v1':()=>portal.releases(req.body.product,req.body.after),'profile.read.v1':()=>lifecycle.readProfile(req.body,token),'profile.update.v1':()=>lifecycle.profile(req.body,token),'policy.accept.v1':()=>lifecycle.acceptPolicies(req.body,token),'account.delete.v1':()=>lifecycle.deleteAccount(req.body,token),'features.profile.v1':()=>features.profile(token),'avatar.select.v1':()=>features.selectAvatar(req.body,token),'avatar.standard.v1':()=>features.claimStandard(req.body,token),'avatar.redeem.v1':()=>features.redeemAvatar(req.body,token),'achievement.website-visit.v1':()=>features.websiteVisit(token,req.body.event||'sign-in',req.body.product||null),'product.link.challenge.v1':()=>links.challenge(req.body,token)};
@@ -149,12 +157,22 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
 });
 export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeoutSeconds:7,...(process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT}:{})},async event=>{
- if(!activationValid()||(!enabled()&&!adminEnabled())||authProviderForEvent(event)!=='google.com')throw new HttpsError('permission-denied','Enrollment unavailable.');
+ if(!activationValid()||(!enabled()&&!adminEnabled()))throw new HttpsError('permission-denied','Enrollment unavailable.');
+ const provider=authProviderForEvent(event),email=event?.data?.email?.trim().toLowerCase();
+ if(!email||!['google.com','password'].includes(provider))throw new HttpsError('permission-denied','Enrollment unavailable.');
  const subject=event?.data?.providerData?.find(p=>p.providerId==='google.com')?.uid;
- if(typeof subject!=='string'||!/^\d{5,128}$/.test(subject))throw new HttpsError('permission-denied','Enrollment unavailable.');
- let control,permit,adminPermit;try{[control,permit,adminPermit]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),firestore.doc('basicIdentityTestSubjects/'+digest('google.com:'+subject)),firestore.doc('adminBootstrapSubjects/'+digest('google.com:'+subject)));}catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
- if(!(enabled()&&enrollmentPermit(enrollmentMode(control.data()),permit.data(),Date.now()))&&
-    !adminBootstrapAllowed(adminEnabled(),adminPermit.data(),Date.now()))throw new HttpsError('permission-denied','Enrollment unavailable.');
+ if(provider==='google.com'&&(typeof subject!=='string'||!/^\d{5,128}$/.test(subject)))throw new HttpsError('permission-denied','Enrollment unavailable.');
+ let control,permit,adminPermit,emailPermit,pending;
+ try{
+  const key=digest('google.com:'+(subject||'__missing__')),emailKey=digest(email);
+  [control,permit,adminPermit,emailPermit,pending]=await firestore.getAll(firestore.doc('accountControls/basicIdentity'),
+   firestore.doc('basicIdentityTestSubjects/'+key),firestore.doc('adminBootstrapSubjects/'+key),
+   firestore.doc('controlledEnrollmentEmails/'+emailKey),firestore.doc('pendingCustomerRegistrations/'+emailKey));
+ }catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
+ const mode=enrollmentMode(control.data(),gateEnabled('COMPANY_PUBLIC_ENROLLMENT_ENABLED')),ep=emailPermit.data(),p=pending.data();
+ if(!controlledSignupAllowed({provider,emailVerified:event.data.emailVerified,mode,subjectPermit:permit.data(),
+  emailPermit:ep,pending:p,adminPermit:adminPermit.data(),playerEnabled:enabled(),adminEnabled:adminEnabled(),now:Date.now()}))
+  throw new HttpsError('permission-denied','Enrollment unavailable.');
 });
 
 // Separate handlers keep public reads, administration and customer activation independent.
@@ -189,7 +207,7 @@ export const lovelysirenCompanyAdminApi=onRequest({...options,...(process.env.CO
 });
 
 export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT?{serviceAccount:process.env.COMPANY_PUBLIC_SERVICE_ACCOUNT}:{})},async(req,res)=>{
- if(!activationValid()||process.env.COMPANY_PUBLIC_READ_ENABLED!=='true')return res.status(503).json({error:'not-ready'});
+ if(!activationValid()||!gateEnabled('COMPANY_PUBLIC_READ_ENABLED'))return res.status(503).json({error:'not-ready'});
  try{
   const origin=req.get('Origin');
   if(origin){
@@ -205,7 +223,7 @@ export const lovelysirenPublicReadApi=onRequest({...options,...(process.env.COMP
   const bucket=Math.floor(Date.now()/60000),key=digest((req.ip||'unknown')+':'+bucket);
   await firestore.runTransaction(async tx=>{const ref=firestore.doc('publicReadLimits/'+key),old=await tx.get(ref),count=old.data()?.count||0;if(count>=60)throw new AccountError(429,'rate-limited');tx.set(ref,{count:count+1,...expirationFields((bucket+2)*60000)});});
   let result;
-  if(path==='achievement-share.v1'&&process.env.COMPANY_FEATURES_ENABLED!=='true')throw new AccountError(503,'not-ready');
+  if(path==='achievement-share.v1'&&!gateEnabled('COMPANY_FEATURES_ENABLED'))throw new AccountError(503,'not-ready');
   if(path==='achievement-share.v1')result=await sharing.read(String(req.query.share||''));
   else if(path==='releases.v1')result=await adminDelivery.releases(product,cursor);
   else if(path==='announcements.v1')result=await adminDelivery.retrieve({product,after:cursor});

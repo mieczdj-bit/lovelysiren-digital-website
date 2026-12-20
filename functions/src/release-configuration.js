@@ -1,4 +1,4 @@
-export const GATES=Object.freeze(['BASIC_IDENTITY_ENABLED','COMPANY_PUBLIC_ENROLLMENT_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_FEATURES_ENABLED','COMPANY_LINKS_ENABLED','PURCHASE_LINKS_ENABLED','COMPANY_PORTAL_ENABLED','COMPANY_ADMIN_ENABLED','COMPANY_PUBLIC_READ_ENABLED']);
+export const GATES=Object.freeze(['BASIC_IDENTITY_ENABLED','COMPANY_PUBLIC_ENROLLMENT_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_FEATURES_ENABLED','COMPANY_LINKS_ENABLED','PURCHASE_LINKS_ENABLED','COMPANY_PORTAL_ENABLED','COMPANY_ADMIN_ENABLED','COMPANY_PUBLIC_READ_ENABLED','COMPANY_REVIEWER_ACCESS_ENABLED']);
 const evidence=['projectOwnership','iamAndInheritedGrants','rtaIsolation','identityPlatformAndMfa','policyPublication','budgetAndQuotas','rollbackRevision'];
 const roles=['api','authGuard','admin','publicRead'];
 const nonempty=s=>typeof s==='string'&&s.trim().length>=8&&!/replace|example|placeholder|todo/i.test(s);
@@ -44,12 +44,29 @@ export function validateReleaseConfig(c,{adminOnly=false,playerIdentityOnly=fals
 
 // Deployment configuration is inert until an independent, scoped activation
 // authorization is supplied to the runtime. Never accept browser flags here.
-export function validateRuntimeActivation(env, now=Date.now()){
+export function permanentAdminReference(config,now=Date.now()){
+ const a=config?.permanentAdministratorAuthorization;
+ return a?.mode==='permanent'&&a.email==='lovelysirendigital@gmail.com'&&
+  typeof a.reference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(a.reference)&&
+  Number.isSafeInteger(a.approvedAt)&&a.approvedAt>0&&a.approvedAt<=now
+  ?a.reference:null;
+}
+export const CONTROLLED_PLAYER_GATES=Object.freeze(['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED']);
+export function controlledPlayerReference(config,now=Date.now()){
+ const a=config?.controlledPlayerAuthorization;
+ return a?.mode==='controlled-accounts'&&typeof a.reference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(a.reference)&&
+  Number.isSafeInteger(a.approvedAt)&&a.approvedAt>0&&a.approvedAt<=now&&Array.isArray(a.gates)&&
+  a.gates.length===CONTROLLED_PLAYER_GATES.length&&CONTROLLED_PLAYER_GATES.every(g=>a.gates.includes(g))?a.reference:null;
+}
+
+export function validateRuntimeActivation(env, now=Date.now(), {allowExpiredTemporary=false}={}){
  const requested=GATES.filter(k=>env[k]==='true');
  if(!requested.length)return [];
  let c;try{c=JSON.parse(env.COMPANY_RELEASE_CONFIG||'');}catch{return ['Reviewed release configuration required'];}
  const adminOnly=requested.length===1&&requested[0]==='COMPANY_ADMIN_ENABLED';
- const playerIdentityOnly=requested.every(k=>['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED'].includes(k));
+ // An independently approved admin gate may coexist with player identity gates.
+ // This scope still excludes every trusted-service and public gate.
+ const playerIdentityOnly=requested.every(k=>['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_ADMIN_ENABLED'].includes(k));
  const errors=validateReleaseConfig(c,{adminOnly,playerIdentityOnly});
  const dependencies={
   COMPANY_PUBLIC_ENROLLMENT_ENABLED:['BASIC_IDENTITY_ENABLED'],
@@ -57,14 +74,27 @@ export function validateRuntimeActivation(env, now=Date.now()){
   COMPANY_FEATURES_ENABLED:['COMPANY_IDENTITY_ENABLED'],
   COMPANY_LINKS_ENABLED:['COMPANY_IDENTITY_ENABLED'],
   PURCHASE_LINKS_ENABLED:['COMPANY_IDENTITY_ENABLED'],
+  COMPANY_REVIEWER_ACCESS_ENABLED:['COMPANY_IDENTITY_ENABLED','COMPANY_LINKS_ENABLED'],
   COMPANY_PORTAL_ENABLED:['COMPANY_IDENTITY_ENABLED','COMPANY_FEATURES_ENABLED','COMPANY_LIFECYCLE_ENABLED']
  };
  for(const gate of requested)for(const dependency of dependencies[gate]||[])
   if(!requested.includes(dependency))errors.push(gate+' requires '+dependency);
+ if(requested.includes('COMPANY_REVIEWER_ACCESS_ENABLED')&&
+  (c?.serviceAudience!=='https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi'||
+   !Array.isArray(c.serviceCallers)||c.serviceCallers.filter(x=>x?.product==='rta').length!==1))
+  errors.push('Reviewed RTA caller and company audience required for reviewer access');
+ const permanent=permanentAdminReference(c,now);
+ const controlled=controlledPlayerReference(c,now);
+ if(c?.permanentAdministratorAuthorization&&!permanent)errors.push('Invalid permanent administrator authorization');
+ if(c?.controlledPlayerAuthorization&&!controlled)errors.push('Invalid controlled player authorization');
+ if(permanent&&!requested.includes('COMPANY_ADMIN_ENABLED'))errors.push('Permanent administrator gate required');
+ if(controlled&&CONTROLLED_PLAYER_GATES.some(k=>!requested.includes(k)))errors.push('Controlled player gates required');
+ const temporary=requested.filter(k=>!(permanent&&k==='COMPANY_ADMIN_ENABLED')&&!(controlled&&CONTROLLED_PLAYER_GATES.includes(k)));
  const approval=c?.activationAuthorization;
- if(!approval||typeof approval.reference!=='string'||!nonempty(approval.reference)||
-   !Number.isSafeInteger(approval.expiresAt)||approval.expiresAt<=now||
-   !Array.isArray(approval.gates)||requested.some(k=>!approval.gates.includes(k)))
+ if(temporary.length&&(!approval||typeof approval.reference!=='string'||!nonempty(approval.reference)||
+   !Number.isSafeInteger(approval.expiresAt)||(!allowExpiredTemporary&&approval.expiresAt<=now)||
+   !Array.isArray(approval.gates)||temporary.some(k=>!approval.gates.includes(k))||
+   permanent&&approval.gates.includes('COMPANY_ADMIN_ENABLED')))
   errors.push('Current scoped activation authorization required');
  const mapping={api:'ACCOUNT_API_SERVICE_ACCOUNT',authGuard:'ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT',admin:'COMPANY_ADMIN_SERVICE_ACCOUNT',publicRead:'COMPANY_PUBLIC_SERVICE_ACCOUNT'};
  for(const [role,key] of Object.entries(mapping))if(c?.serviceAccounts?.[role]!==env[key])errors.push('Runtime identity mismatch: '+role);
@@ -73,4 +103,14 @@ export function validateRuntimeActivation(env, now=Date.now()){
    (c?.serviceAudience??null)!==(env.IDENTITY_SERVICE_AUDIENCE||null)||JSON.stringify(c?.serviceCallers)!==env.IDENTITY_SERVICE_CALLERS)
   errors.push('Runtime origin or caller configuration mismatch');
  return errors;
+}
+
+// Permanent administration survives expiry of independently approved player gates.
+export function releaseGateEnabled(env,gate,now=Date.now()){
+ if(!GATES.includes(gate)||env[gate]!=='true')return false;
+ if(validateRuntimeActivation(env,now,{allowExpiredTemporary:true}).length)return false;
+ const c=JSON.parse(env.COMPANY_RELEASE_CONFIG||'');
+ if(gate==='COMPANY_ADMIN_ENABLED'&&permanentAdminReference(c,now))return true;
+ if(CONTROLLED_PLAYER_GATES.includes(gate)&&controlledPlayerReference(c,now))return true;
+ return Number.isSafeInteger(c.activationAuthorization?.expiresAt)&&c.activationAuthorization.expiresAt>now;
 }
