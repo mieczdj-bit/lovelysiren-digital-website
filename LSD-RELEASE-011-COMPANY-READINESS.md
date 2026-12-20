@@ -45,3 +45,7 @@ The current live baseline from Release 009C is company identity revision `lovely
 ## Verification
 
 Node 22 unit suite passed 154 tests. Customer and company bundles compiled using synthetic configuration. Playwright verified public layout at three widths locally and live, plus avatar keyboard and selection behavior. Read-only cloud inspection confirmed closed signup and the policy controls above. Live password delivery, disposable deletion and authenticated admin mutations remain untested pending approval.
+
+## Password reset return navigation
+
+The local reset adapter now supplies a fixed Firebase action continue URL to the existing authorized account sign-in domain. The customer page build includes a direct “Return to LovelySiren Digital website” footer link. Firebase owns the default reset confirmation screen and controls the continue button label. A direct public-domain continue URL would require confirming that domain is authorized first. No Firebase settings or live deployments were changed. Newly generated reset emails will use the updated settings after an approved account deployment.

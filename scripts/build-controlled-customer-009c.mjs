@@ -20,6 +20,7 @@
   html=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'')
    .replace(/<p>Sign-in integration is being developed\.<\/p>/g,'')
    .replace(/href="\.\.\/(?!account\/)([^"]+\.html(?:#[^"]*)?)"/g,'href="https://lovelysirendigital.com/$1"')
+   .replace('</footer>','<div class="wrap"><a href="https://lovelysirendigital.com/">Return to LovelySiren Digital website</a></div></footer>')
    .replace('</body>','<script src="../site.js" defer></script><script type="module" src="controlled.js"></script></body>');
   if(page==='settings.html')html=html.replace('</head>','<link rel="stylesheet" href="avatar-gallery.css"></head>');
   writeFileSync(resolve(out,'account',page),html);

@@ -1,5 +1,6 @@
 import {initializeApp,getApps} from 'firebase/app';
 import {getAuth,GoogleAuthProvider,EmailAuthProvider,signInWithPopup,linkWithCredential,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
+import {PASSWORD_RESET_ACTION_SETTINGS} from './company-email-actions.js';
 // Staging adapter only. Configuration must come from the registered company app.
 // A separate named Firebase app prevents accidental reuse of an RTA Auth instance.
 export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersion,fetchImpl=fetch}){
@@ -30,7 +31,7 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
    return call('membership.complete.v1',{grant});
   },
   signInPassword:(email,password)=>signInWithEmailAndPassword(auth,email,password),
-  resetPassword:email=>sendPasswordResetEmail(auth,email),
+  resetPassword:email=>sendPasswordResetEmail(auth,email,PASSWORD_RESET_ACTION_SETTINGS),
   readProfile:()=>call('profile.read.v1',{}),
   updateProfile:displayName=>call('profile.update.v1',{displayName}),
   updateAvatar:selectedAvatarId=>call('profile.update.v1',{selectedAvatarId}),
