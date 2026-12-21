@@ -1,0 +1,87 @@
+{
+  "release": "LSD-RELEASE-014",
+  "observedAt": "2026-12-21T19:28:02.514Z",
+  "projectId": "lovelysirendigital-4efeb",
+  "projectNumber": "338166736333",
+  "firebasePublic": {
+    "apiKey": "AIzaSyDeXaFcUYe43A9IgRURNqaIDLbu7CTsuV8",
+    "authDomain": "lovelysirendigital-4efeb.firebaseapp.com",
+    "projectId": "lovelysirendigital-4efeb",
+    "appId": "1:338166736333:web:8f706b1c8d89b4698a5084",
+    "messagingSenderId": "338166736333",
+    "storageBucket": "lovelysirendigital-4efeb.firebasestorage.app"
+  },
+  "apiBase": "https://lovelysirencompanyidentityapi-q3fqk3oocq-uc.a.run.app/",
+  "hostingApiBase": "https://account.lovelysirendigital.com/api/company/",
+  "revision": "lovelysirencompanyidentityapi-00013-yod",
+  "previousRevision": "lovelysirencompanyidentityapi-00012-sup",
+  "policies": {
+    "approved": true,
+    "minimumAge": 18,
+    "termsVersion": "website-terms-v1.1",
+    "privacyVersion": "website-privacy-v1.2",
+    "documents": {
+      "terms": {
+        "status": "published",
+        "kind": "website-terms",
+        "version": "website-terms-v1.1",
+        "effectiveDate": "2026-12-10",
+        "sha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+        "url": "https://lovelysirendigital.com/terms.html"
+      },
+      "privacy": {
+        "status": "published",
+        "kind": "website-privacy",
+        "version": "website-privacy-v1.2",
+        "effectiveDate": "2026-12-10",
+        "sha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+        "url": "https://lovelysirendigital.com/privacy.html"
+      }
+    }
+  },
+  "authorizedOrigins": [
+    "https://lovelysiren-account.web.app",
+    "https://account.lovelysirendigital.com"
+  ],
+  "adminOriginObserved": "https://lovelysiren-admin.web.app",
+  "customAdminOrigin": "https://admin.lovelysirendigital.com",
+  "gates": {
+    "BASIC_IDENTITY_ENABLED": true,
+    "COMPANY_PUBLIC_ENROLLMENT_ENABLED": false,
+    "COMPANY_IDENTITY_ENABLED": true,
+    "COMPANY_LIFECYCLE_ENABLED": true,
+    "COMPANY_FEATURES_ENABLED": false,
+    "COMPANY_LINKS_ENABLED": false,
+    "PURCHASE_LINKS_ENABLED": false,
+    "COMPANY_PORTAL_ENABLED": false,
+    "COMPANY_ADMIN_ENABLED": true,
+    "COMPANY_PUBLIC_READ_ENABLED": false,
+    "COMPANY_REVIEWER_ACCESS_ENABLED": false,
+    "COMPANY_CUSTOMER_ECOSYSTEM_READ_ENABLED": true,
+    "COMPANY_CUSTOMER_MAILBOX_ENABLED": true
+  },
+  "googleSignIn": {
+    "enabled": true,
+    "clientIdConfigured": true
+  },
+  "blockingTriggersObserved": [
+    "beforeCreate"
+  ],
+  "trustedCaller": {
+    "audience": null,
+    "callers": [],
+    "status": "not-activated"
+  },
+  "reviewer": {
+    "status": "disabled",
+    "grantVerified": false
+  },
+  "rta": {
+    "branch": "rta-production-integration-rc-005",
+    "commit": "f551da6c83bfae98a84c1fb6705b94e3658ea2aa",
+    "androidPackage": "com.lovelysirendigital.roadtriparcade"
+  },
+  "sourceArchiveSha256": "217cddbb3beb0afc7a7774546bff871d105a2a82c096d1b4e532c4d07a5bcc64",
+  "proposedServiceAudience": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi",
+  "activeUserResolver": "identity.resolve.v1"
+}
