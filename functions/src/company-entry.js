@@ -29,6 +29,7 @@ import {createAdminDelivery} from './admin-delivery.js';
 import {createAdminSessionHandler} from './admin-handler.js';
 import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
+import {serviceAuthCheck} from './service-auth-check.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
 import {validateRuntimeActivation,releaseGateEnabled,permanentAdminReference} from './release-configuration.js';
@@ -101,6 +102,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
  try{
   if(!activationValid())throw new AccountError(503,'not-ready');
   const path=req.path.replace(/^\/api\/company\//,'').replace(/^\/+|\/+$/g,'');
+  if(path==='service.auth-check.v1')return res.json(await serviceAuthCheck(req,authorizeService));
   if(path==='registration.prepare.v1'){
    if(!enabled())throw new AccountError(503,'not-ready');
    let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
