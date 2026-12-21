@@ -10,7 +10,7 @@ function fixture(){
  const docs=new Map([
   ['lovelySirenIdentities/'+lsid,{state:'active',lovelySirenId:lsid,firebaseUid:uid,membership:'full',subjectKey:passwordAnchor(projectId,uid)}],
   ['companyProductOwners/'+key,{lsid,productKey}],['productIdentityLinks/'+productKey,{lsid,product:'rta'}],
-  ['reviewerAccessGrants/'+key,{enabled:true,purpose:'play-reviewer',product:'rta',lsid,uid,expiresAt:now+5000,features:['all-maps'],skus:['car-pack']}],
+  ['reviewerAccessGrants/'+key,{enabled:true,purpose:'play-reviewer',product:'rta',lsid,uid,expiresAt:now+5000,features:['base-content'],skus:['rta.base-content']}],
   ['companyUidTestPermits/'+uidIdentityKey(projectId,uid),{enabled:true,purpose:'play-reviewer',expiresAt:now+4000}]
  ]);
  const user={emailVerified:true,providerData:[{providerId:'password'}]};
@@ -22,7 +22,7 @@ function fixture(){
 }
 test('trusted RTA receives scoped reviewer access without purchase writes',async()=>{
  const f=fixture(),before=structuredClone([...f.docs]);
- assert.deepEqual(await f.access(f.input,'trusted'),{version:1,reviewer:true,features:['all-maps'],skus:['car-pack'],expiresAt:1004000});
+ assert.deepEqual(await f.access(f.input,'trusted'),{version:1,reviewer:true,features:['base-content'],skus:['rta.base-content'],expiresAt:1004000});
  assert.deepEqual([...f.docs],before);
 });
 test('disabled, wrong service, wrong product link and malformed requests fail closed',async()=>{
@@ -43,5 +43,8 @@ test('expired, revoked, admin, unverified and Google-linked reviewers receive no
 test('scope is explicit and reviewer accounts are protected during acceptance',()=>{
  assert.equal(validReviewerScope({features:['*'],skus:['pack']}),false);
  assert.equal(validReviewerScope({features:['map'],skus:[]}),false);
+ assert.equal(validReviewerScope({features:['base-content'],skus:['rta.theme-holiday']}),false);
+ assert.equal(validReviewerScope({features:['base-content'],skus:['rta.base-content','rta.theme-holiday']}),false);
+ assert.equal(validReviewerScope({features:['base-content','theme-holiday'],skus:['rta.base-content','rta.theme-holiday']}),true);
  assert.equal(protectedDuringAcceptance('controlled-test',{purpose:'play-reviewer'}),true);
 });

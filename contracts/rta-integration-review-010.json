@@ -1,0 +1,20 @@
+{
+  "audience": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi",
+  "service": {"email": null, "subject": null},
+  "evidence": {
+    "oauthConfirmation": null,
+    "runtimeIdentityEvidence": null,
+    "invocationReview": null,
+    "launchAttestation": null,
+    "reviewerEnforcement": null,
+    "playVerification": null,
+    "catalogApproval": null
+  },
+  "skus": [
+    {"playId": "road_trip_arcade_base_content", "companyId": null},
+    {"playId": "road_trip_arcade_theme_holiday", "companyId": null}
+  ],
+  "achievements": [],
+  "stats": {},
+  "reviewer": {"features": [], "skus": []}
+}

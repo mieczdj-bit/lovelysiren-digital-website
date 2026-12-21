@@ -63,7 +63,9 @@
     "assets/rta/scavenger-hunt.png",
     "assets/rta/license-plate-hunt.png",
     "assets/rta/state-information.png",
-    "assets/rta/holiday-winter-road.webp"
+    "assets/rta/holiday-winter-road.webp",
+    "customer-navigation.css",
+    "customer-navigation.js"
   ],
   "aliases": [
     {

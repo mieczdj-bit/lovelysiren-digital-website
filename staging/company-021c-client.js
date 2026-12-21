@@ -1,5 +1,6 @@
 import {initializeApp,getApps} from 'firebase/app';
 import {getAuth,GoogleAuthProvider,EmailAuthProvider,signInWithPopup,linkWithCredential,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
+import {PASSWORD_RESET_ACTION_SETTINGS} from './company-email-actions.js';
 // Staging adapter only. Configuration must come from the registered company app.
 // A separate named Firebase app prevents accidental reuse of an RTA Auth instance.
 export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersion,fetchImpl=fetch}){
@@ -8,7 +9,7 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
  async function call(route,body){
   if(!auth.currentUser)throw Error('Sign in first');
   const token=await auth.currentUser.getIdToken();
-  const response=await fetchImpl(endpoint.replace(/\/$/,'')+'/'+route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
+  const response=await fetchImpl(endpoint.replace(/\/$/,'')+'/'+route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error'});
   const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'temporarily-unavailable'),{code:result.error,status:response.status});return result;
  }
  return {
@@ -30,12 +31,12 @@ export function createCompanyClient({firebase,endpoint,termsVersion,privacyVersi
    return call('membership.complete.v1',{grant});
   },
   signInPassword:(email,password)=>signInWithEmailAndPassword(auth,email,password),
-  resetPassword:email=>sendPasswordResetEmail(auth,email),
+  resetPassword:email=>sendPasswordResetEmail(auth,email,PASSWORD_RESET_ACTION_SETTINGS),
   readProfile:()=>call('profile.read.v1',{}),
   updateProfile:displayName=>call('profile.update.v1',{displayName}),
   updateAvatar:selectedAvatarId=>call('profile.update.v1',{selectedAvatarId}),
   deleteAccount:()=>call('account.delete.v1',{confirm:true}),
-  resumeDeletion:operation=>fetchImpl(endpoint.replace(/\/$/,'')+'/account.delete-resume.v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:operation.operationId,secret:operation.secret})}).then(async r=>{const body=await r.json();if(!r.ok)throw Object.assign(Error(body.error),{code:body.error});return body;}),
+  resumeDeletion:operation=>fetchImpl(endpoint.replace(/\/$/,'')+'/account.delete-resume.v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:operation.operationId,secret:operation.secret}),credentials:'omit',cache:'no-store',redirect:'error'}).then(async r=>{const body=await r.json();if(!r.ok)throw Object.assign(Error(body.error),{code:body.error});return body;}),
   featureProfile:()=>call('features.profile.v1',{}),
   selectAvatar:avatarId=>call('avatar.select.v1',{avatarId}),
   claimStandardAvatar:avatarId=>call('avatar.standard.v1',{avatarId}),

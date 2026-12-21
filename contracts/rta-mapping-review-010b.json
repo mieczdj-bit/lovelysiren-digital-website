@@ -1,0 +1,344 @@
+{
+  "status": "proposed-review-only",
+  "sourceCommit": "6882c8e7241edd32cbcfa191e2814d53fa7793ae",
+  "sourceRepository": "mieczdj-bit/RoadTripArcade",
+  "skus": [
+    {
+      "playId": "road_trip_arcade_base_content",
+      "companyId": "rta.base-content"
+    },
+    {
+      "playId": "road_trip_arcade_theme_holiday",
+      "companyId": "rta.theme-holiday"
+    }
+  ],
+  "stats": {
+    "scavenger-hunt": [
+      "discoveries"
+    ],
+    "road-bingo": [
+      "bingo-wins",
+      "bingo-patterns"
+    ],
+    "license-plate-hunt": [
+      "plate-maximum"
+    ],
+    "music-wheel": [
+      "music"
+    ],
+    "abcs": [
+      "abc"
+    ],
+    "roadblock": [
+      "words",
+      "clean-word"
+    ],
+    "twenty-questions": [
+      "mysteries",
+      "quick-mystery"
+    ],
+    "general": [
+      "wins",
+      "games",
+      "days"
+    ]
+  },
+  "reviewer": {
+    "features": [
+      "base-content",
+      "theme-holiday"
+    ],
+    "skus": [
+      "rta.base-content",
+      "rta.theme-holiday"
+    ]
+  },
+  "achievements": [
+    {
+      "rtaId": "RTA-ACH-001",
+      "companyId": "rta-ach-001",
+      "gameId": "scavenger-hunt",
+      "points": 50,
+      "version": 1,
+      "metric": "discoveries",
+      "stat": "discoveries",
+      "target": 25
+    },
+    {
+      "rtaId": "RTA-ACH-002",
+      "companyId": "rta-ach-002",
+      "gameId": "scavenger-hunt",
+      "points": 100,
+      "version": 1,
+      "metric": "discoveries",
+      "stat": "discoveries",
+      "target": 100
+    },
+    {
+      "rtaId": "RTA-ACH-003",
+      "companyId": "rta-ach-003",
+      "gameId": "road-bingo",
+      "points": 50,
+      "version": 1,
+      "metric": "bingoWins",
+      "stat": "bingo-wins",
+      "target": 1
+    },
+    {
+      "rtaId": "RTA-ACH-004",
+      "companyId": "rta-ach-004",
+      "gameId": "road-bingo",
+      "points": 150,
+      "version": 1,
+      "metric": "bingoPatterns",
+      "stat": "bingo-patterns",
+      "target": 8
+    },
+    {
+      "rtaId": "RTA-ACH-005",
+      "companyId": "rta-ach-005",
+      "gameId": "license-plate-hunt",
+      "points": 50,
+      "version": 1,
+      "metric": "plateMaximum",
+      "stat": "plate-maximum",
+      "target": 10
+    },
+    {
+      "rtaId": "RTA-ACH-006",
+      "companyId": "rta-ach-006",
+      "gameId": "license-plate-hunt",
+      "points": 100,
+      "version": 1,
+      "metric": "plateMaximum",
+      "stat": "plate-maximum",
+      "target": 50
+    },
+    {
+      "rtaId": "RTA-ACH-007",
+      "companyId": "rta-ach-007",
+      "gameId": "music-wheel",
+      "points": 50,
+      "version": 1,
+      "metric": "music",
+      "stat": "music",
+      "target": 25
+    },
+    {
+      "rtaId": "RTA-ACH-008",
+      "companyId": "rta-ach-008",
+      "gameId": "music-wheel",
+      "points": 100,
+      "version": 1,
+      "metric": "music",
+      "stat": "music",
+      "target": 100
+    },
+    {
+      "rtaId": "RTA-ACH-009",
+      "companyId": "rta-ach-009",
+      "gameId": "abcs",
+      "points": 50,
+      "version": 1,
+      "metric": "abc",
+      "stat": "abc",
+      "target": 25
+    },
+    {
+      "rtaId": "RTA-ACH-010",
+      "companyId": "rta-ach-010",
+      "gameId": "abcs",
+      "points": 100,
+      "version": 1,
+      "metric": "abc",
+      "stat": "abc",
+      "target": 100
+    },
+    {
+      "rtaId": "RTA-ACH-011",
+      "companyId": "rta-ach-011",
+      "gameId": "roadblock",
+      "points": 50,
+      "version": 1,
+      "metric": "words",
+      "stat": "words",
+      "target": 10
+    },
+    {
+      "rtaId": "RTA-ACH-012",
+      "companyId": "rta-ach-012",
+      "gameId": "roadblock",
+      "points": 100,
+      "version": 1,
+      "metric": "cleanWord",
+      "stat": "clean-word",
+      "target": 1
+    },
+    {
+      "rtaId": "RTA-ACH-013",
+      "companyId": "rta-ach-013",
+      "gameId": "twenty-questions",
+      "points": 50,
+      "version": 1,
+      "metric": "mysteries",
+      "stat": "mysteries",
+      "target": 5
+    },
+    {
+      "rtaId": "RTA-ACH-014",
+      "companyId": "rta-ach-014",
+      "gameId": "twenty-questions",
+      "points": 100,
+      "version": 1,
+      "metric": "quickMystery",
+      "stat": "quick-mystery",
+      "target": 1
+    },
+    {
+      "rtaId": "RTA-ACH-015",
+      "companyId": "rta-ach-015",
+      "gameId": "general",
+      "points": 50,
+      "version": 1,
+      "metric": "wins",
+      "stat": "wins",
+      "target": 1
+    },
+    {
+      "rtaId": "RTA-ACH-016",
+      "companyId": "rta-ach-016",
+      "gameId": "general",
+      "points": 125,
+      "version": 1,
+      "metric": "wins",
+      "stat": "wins",
+      "target": 10
+    },
+    {
+      "rtaId": "RTA-ACH-017",
+      "companyId": "rta-ach-017",
+      "gameId": "general",
+      "points": 100,
+      "version": 1,
+      "metric": "games",
+      "stat": "games",
+      "target": 7
+    },
+    {
+      "rtaId": "RTA-ACH-018",
+      "companyId": "rta-ach-018",
+      "gameId": "general",
+      "points": 125,
+      "version": 1,
+      "metric": "days",
+      "stat": "days",
+      "target": 5
+    }
+  ],
+  "avatars": [
+    {
+      "rta": "portrait-1",
+      "company": "cartoon-1"
+    },
+    {
+      "rta": "portrait-2",
+      "company": "cartoon-2"
+    },
+    {
+      "rta": "portrait-3",
+      "company": "cartoon-3"
+    },
+    {
+      "rta": "portrait-4",
+      "company": "cartoon-4"
+    },
+    {
+      "rta": "portrait-5",
+      "company": "cartoon-5"
+    },
+    {
+      "rta": "portrait-6",
+      "company": "cartoon-6"
+    },
+    {
+      "rta": "portrait-7",
+      "company": "cartoon-7"
+    },
+    {
+      "rta": "portrait-8",
+      "company": "cartoon-8"
+    },
+    {
+      "rta": "portrait-9",
+      "company": "cartoon-9"
+    },
+    {
+      "rta": "portrait-10",
+      "company": "cartoon-10"
+    },
+    {
+      "rta": "portrait-11",
+      "company": "cartoon-11"
+    },
+    {
+      "rta": "portrait-12",
+      "company": "cartoon-12"
+    },
+    {
+      "rta": "portrait-13",
+      "company": "cartoon-13"
+    },
+    {
+      "rta": "portrait-14",
+      "company": "cartoon-14"
+    },
+    {
+      "rta": "portrait-15",
+      "company": "cartoon-15"
+    },
+    {
+      "rta": "portrait-16",
+      "company": "cartoon-16"
+    },
+    {
+      "rta": "badge-1",
+      "company": "road-1"
+    },
+    {
+      "rta": "badge-2",
+      "company": "road-2"
+    },
+    {
+      "rta": "badge-3",
+      "company": "road-3"
+    },
+    {
+      "rta": "badge-4",
+      "company": "road-4"
+    },
+    {
+      "rta": "badge-5",
+      "company": "road-5"
+    },
+    {
+      "rta": "badge-6",
+      "company": "road-6"
+    },
+    {
+      "rta": "badge-7",
+      "company": "road-7"
+    },
+    {
+      "rta": "badge-8",
+      "company": "road-8"
+    },
+    {
+      "rta": "badge-9",
+      "company": "road-9"
+    },
+    {
+      "rta": "badge-10",
+      "company": "road-10"
+    }
+  ]
+}

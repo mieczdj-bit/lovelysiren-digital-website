@@ -3,6 +3,7 @@ import {productById} from './admin-products.js';
 import {WEBSITE_ACHIEVEMENTS,avatarById,achievementSnapshot} from './ecosystem-catalog.js';
 import {createHash} from 'node:crypto';
 import {serviceControlAllowed} from './service-control.js';
+import {verifiedRtaLaunch} from './rta-avatar-access.js';
 import {AccountError} from './accounts.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
@@ -28,15 +29,21 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
    await controlled(tx);const {record}=await read(tx,a);
    assertEcosystemAccess(record,'avatars','profile');
    const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data()||{};
-   return {lovelySirenId:record.lovelySirenId,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inv.owned||{})};
+   const opened=await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock());
+   const ownedAvatarIds=Object.keys(inv.owned||{}).filter(id=>avatarById(id)?.product!=='rta'||opened);
+   return {lovelySirenId:record.lovelySirenId,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:ownedAvatarIds.includes(record.selectedAvatarId)?record.selectedAvatarId:null,ownedAvatarIds};
   });},
   async selectAvatar(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
    return firestore.runTransaction(async tx=>{await controlled(tx);const {record,ref}=await read(tx,a);assertEcosystemAccess(record,'avatars');const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data();
-    if(!inv?.owned?.[input.avatarId]){const cfg=(await tx.get(doc('accountControls','features'))).data();const av=avatarById(input.avatarId,cfg.avatarCollections||[]);if(av?.kind!=='standard')fail(403,'avatar-not-owned');const ir=doc('companyAvatarInventory',record.lovelySirenId);tx.set(ir,{...(inv||{}),owned:{...(inv?.owned||{}),[input.avatarId]:{kind:'standard'}}});}tx.update(ref,{selectedAvatarId:input.avatarId});return {selectedAvatarId:input.avatarId};});
+    const cfg=(await tx.get(doc('accountControls','features'))).data(),av=avatarById(input.avatarId,cfg.avatarCollections||[]);
+    if(av?.product==='rta'&&!await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock()))fail(403,'avatar-unavailable');
+    if(!inv?.owned?.[input.avatarId]){if(av?.kind!=='standard'&&av?.product!=='rta')fail(403,'avatar-not-owned');const ir=doc('companyAvatarInventory',record.lovelySirenId);tx.set(ir,{...(inv||{}),owned:{...(inv?.owned||{}),[input.avatarId]:{kind:av.kind}}});}tx.update(ref,{selectedAvatarId:input.avatarId});return {selectedAvatarId:input.avatarId};});
   },
   async claimStandard(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
-   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);assertEcosystemAccess(record,'avatars');const avatar=avatarById(input.avatarId,cfg.avatarCollections||[]);const idx=(await tx.get(doc('companyProductIndex',record.lovelySirenId))).data()||{}; if(avatar?.kind!=='standard'&&!(avatar?.kind==='game'&&(idx[avatar.product]||idx[avatar.product==='road-trip-arcade'?'rta':avatar.product]))&&!cfg.standardAvatars?.includes(input.avatarId))fail(403,'avatar-unavailable');
-    const ref=doc('companyAvatarInventory',record.lovelySirenId),inv=(await tx.get(ref)).data()||{owned:{}};inv.owned[input.avatarId]??={kind:'standard'};tx.set(ref,inv);return {owned:true};});
+   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);assertEcosystemAccess(record,'avatars');const avatar=avatarById(input.avatarId,cfg.avatarCollections||[]);const idx=(await tx.get(doc('companyProductIndex',record.lovelySirenId))).data()||{};
+    if(avatar?.product==='rta'&&!await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock()))fail(403,'avatar-unavailable');
+    if(avatar?.kind!=='standard'&&avatar?.product!=='rta'&&!(avatar?.kind==='game'&&idx[avatar.product])&&!cfg.standardAvatars?.includes(input.avatarId))fail(403,'avatar-unavailable');
+    const ref=doc('companyAvatarInventory',record.lovelySirenId),inv=(await tx.get(ref)).data()||{owned:{}};inv.owned[input.avatarId]??={kind:avatar?.kind==='game'?'game':'standard'};tx.set(ref,inv);return {owned:true};});
   },
   async redeemAvatar(){fail(403,'redemption-disabled');},
   // Only a trusted product backend can submit validated gameplay or award evidence.

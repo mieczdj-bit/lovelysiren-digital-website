@@ -75,14 +75,13 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
      tx.update(firestore.doc('controlledEnrollmentEmails/'+identityHash(a.email.toLowerCase())),
       {state:'consumed',uid:a.uid,lsid:candidate,subjectKey,consumedAt:clock()});
     }else{
-    const emailKey=identityHash(a.email.toLowerCase()),pendingRef=firestore.doc('pendingCustomerRegistrations/'+emailKey);
-    const pending=(await tx.get(pendingRef)).data();
-    if(!pending?.inviteKey||!/^[a-f0-9]{64}$/.test(pending.inviteKey)||permit.expiresAt<=clock())
-     fail(403,'verification-expired');
-    tx.create(firestore.doc('companyUidTestPermits/'+a.uidKey),{enabled:true,purpose:'disposable-test',
-     expiresAt:permit.expiresAt,approvalReference:permit.approvalReference,lsid:candidate});
-    tx.update(pendingRef,{state:'consumed',uid:a.uid,lsid:candidate,consumedAt:clock()});
-    tx.update(firestore.doc('registrationInvitations/'+pending.inviteKey),{state:'consumed'});
+     const pendingRef=firestore.doc('pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase()));
+     const pending=(await tx.get(pendingRef)).data();
+     if(!pending?.inviteKey||!/^[a-f0-9]{64}$/.test(pending.inviteKey)||permit.expiresAt<=clock())fail(403,'verification-expired');
+     tx.create(firestore.doc('companyUidTestPermits/'+a.uidKey),{enabled:true,purpose:'disposable-test',
+      expiresAt:permit.expiresAt,approvalReference:permit.approvalReference,lsid:candidate});
+     tx.update(pendingRef,{state:'consumed',uid:a.uid,lsid:candidate,consumedAt:clock()});
+     tx.update(firestore.doc('registrationInvitations/'+pending.inviteKey),{state:'consumed'});
     }
    }
    const at=clock(),record={lovelySirenId:candidate,firebaseUid:a.uid,subjectKey,state:'active',companyUsername:name,

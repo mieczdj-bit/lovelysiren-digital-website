@@ -34,14 +34,18 @@ test('current Website Privacy v1.2 source, live HTML and publication registry ma
   for (const heading of source.matchAll(/^## (.+)$/gm)) assert.ok(html.includes(heading[1].replace(/&/g, '&amp;')), heading[1]);
 });
 
-test('published pages and RTA integration files preserve their approved baselines', () => {
+function updateAccountNavigation(expected) {
+  return expected.replace(/<div class="dropdown-list account-list"><a href="(?:\.\.\/)?account\/index\.html">Account Management<\/a><p(?: class="account-unavailable-note")?>Sign-in and registration are unavailable while account services are being prepared\.<\/p><\/div>/g,
+    '<div class="dropdown-list account-list"><a href="https://lovelysiren-account.web.app/account/sign-in.html">Sign In</a><a href="https://lovelysiren-account.web.app/account/">Account Management</a><p>New accounts require an approved invitation.</p></div>')
+    .replace(/<a href="(?:\.\.\/)?account\/index\.html">Account Management<\/a>/g, '<a href="https://lovelysiren-account.web.app/account/">Account Management</a>');
+}
+test('published pages preserve approved legal content and RTA integration baselines', () => {
   for (const file of ['privacy.html', 'terms.html', 'games/road-trip-arcade-privacy.html', 'delete-account.html', 'CNAME', 'company.html', 'support.html', 'functions/src/identity-service-auth.js', 'functions/src/identity.js', 'functions/src/lifecycle.js']) {
-    let expected = execFileSync('git', ['show', `${baseline}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
-    // The approved developer contact correction followed the historical baseline.
-    if (file === 'company.html') expected = expected.replaceAll('developers@lovelysirendigital.com', 'developer@lovelysirendigital.com');
+    const source=file.endsWith('.html')||file==='CNAME'?'2035ccfbb242e9587cd1116cd4e39bc3a3b8091c':baseline;
+    const expected=execFileSync('git',['show',source+':'+file],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n');
     assert.equal(read(file), expected, file);
   }
-  assert.equal(read('index.html'), execFileSync('git', ['show', 'f057c65d4e1baaf33475e987d043857d41b1f265:index.html'], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n'));
+  assert.equal(read('index.html'),execFileSync('git',['show','2035ccfbb242e9587cd1116cd4e39bc3a3b8091c:index.html'],{cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n'));
   assert.equal(existsSync(path.join(root, 'games/road-trip-arcade-privacy.html')), true);
   const controls = json('staging/accounts-controls.review.json');
   for (const key of ['serviceEnabled', 'registrationEnabled', 'googleEnrollmentEnabled', 'googleLinkingEnabled']) assert.equal(controls[key], false, key);

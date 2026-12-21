@@ -1,0 +1,9 @@
+.avatar-gallery{min-width:0;margin:24px 0;padding:0;border:0}
+.avatar-gallery legend{font-size:1.25rem;font-weight:750;color:#315367}
+.avatar-gallery>p{margin:8px 0 12px}
+.avatar-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:10px}
+.avatar-choice{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:7px 4px;border:2px solid #c8dce1;border-radius:12px;background:#fff;color:#315367;font:inherit;font-size:.75rem;cursor:pointer}
+.avatar-choice img{width:100%;max-width:80px;aspect-ratio:1;object-fit:contain;border-radius:50%}
+.avatar-choice[aria-pressed="true"]{border-color:#146f93;background:#e3f5fa;box-shadow:0 0 0 1px #146f93}
+.avatar-choice:focus-visible{outline:3px solid #146f93;outline-offset:2px}
+#avatar-status{min-height:1.3em;font-size:.9rem;color:#315367}

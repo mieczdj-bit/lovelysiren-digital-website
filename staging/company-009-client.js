@@ -1,7 +1,7 @@
 import {createCompanyClient} from './company-021c-client.js';
 import {getApps} from 'firebase/app';
 import {getAuth,EmailAuthProvider,GoogleAuthProvider,signInWithEmailAndPassword,sendEmailVerification,
- reload,linkWithPopup,reauthenticateWithPopup,reauthenticateWithCredential,getAdditionalUserInfo} from 'firebase/auth';
+ reload,linkWithPopup,reauthenticateWithPopup,reauthenticateWithCredential,getAdditionalUserInfo,getIdTokenResult} from 'firebase/auth';
 
 export function createUniversalClient(config){
  const base=createCompanyClient(config),auth=getAuth(getApps().find(a=>a.name==='lovelysiren-company'));
@@ -13,6 +13,24 @@ export function createUniversalClient(config){
   const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'temporarily-unavailable'),{code:data.error,status:r.status});return data;
  }
  return {...base,
+  async deletionMethod(){
+   const user=auth.currentUser;if(!user)throw Error('Sign in first');
+   const provider=(await getIdTokenResult(user)).signInProvider;
+   if(!['google.com','password'].includes(provider))throw Error('Unsupported sign-in method');
+   return provider;
+  },
+  async reauthenticateForDeletion(method,password){
+   const user=auth.currentUser;if(!user)throw Error('Sign in first');
+   const uid=user.uid;
+   if(method==='google.com'){
+    const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+    await reauthenticateWithPopup(user,provider);
+   }else if(method==='password'&&user.email&&password){
+    await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));
+   }else throw Error('Reauthentication required');
+   if(auth.currentUser?.uid!==uid)throw Error('Account mismatch');
+   await user.getIdToken(true);
+  },
   async linkPassword(email,password){
    const user=auth.currentUser;if(!user||user.email?.toLowerCase()!==String(email).toLowerCase())throw Error('Use the current account email.');
    if(user.providerData.some(p=>p.providerId==='password'))

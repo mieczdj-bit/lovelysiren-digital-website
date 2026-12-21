@@ -34,6 +34,7 @@ import {userTransport} from './user-transport.js';
 import {createCustomerRegistration} from './customer-registration.js';
 import {controlledSignupAllowed} from './controlled-signup-policy.js';
 import {createProviderLinking} from './provider-linking.js';
+import {createRtaLaunchRecorder} from './rta-avatar-access.js';
 import {customerActivityAllowed} from './customer-activity-authorization.js';
 
 const local=process.env.FUNCTIONS_EMULATOR==='true';
@@ -69,6 +70,7 @@ const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SE
 const reviewerAccess=createReviewerAccess({firestore,auth,projectId:project,authorizeService,enabled:()=>gateEnabled('COMPANY_REVIEWER_ACCESS_ENABLED')});
 const activityAllowed=scope=>customerActivityAllowed(process.env,identityEnabled,scope);
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED'),websiteEnabled:()=>activityAllowed('achievements')});
+const rtaLaunch=createRtaLaunchRecorder({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')&&gateEnabled('COMPANY_LINKS_ENABLED')});
 const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const sharing=createAchievementSharing({db:firestore,context,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const portal=createCustomerPortal({firestore,context,enabled:()=>gateEnabled('COMPANY_PORTAL_ENABLED')});
@@ -114,8 +116,9 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
    return res.json(await lifecycle.resumeDeletion(req.body));
   }
-  if(['features.ingest.v1','product.link.complete.v1','ecosystem.game.v1'].includes(path)){
+  if(['features.ingest.v1','product.link.complete.v1','ecosystem.game.v1','product.launch.v1'].includes(path)){
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
+   if(path==='product.launch.v1')return res.json(await rtaLaunch(req.body,req.get('Authorization')));
    if(path==='ecosystem.game.v1')return res.json(await gameEcosystem(req.body,req.get('Authorization')));
    return res.json(await (path==='features.ingest.v1'?features.ingest(req.body,req.get('Authorization')):links.complete(req.body,req.get('Authorization'))));
   }

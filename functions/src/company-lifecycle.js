@@ -65,9 +65,9 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
     const {record,ref,subjectRef,uidRef,googleKey,protectedPlayer}=await read(tx,a,{consent:false,closing:true});
     if(await deletionProtected(tx,a,record,protectedPlayer))fail(403,'controlled-player-protected');
     const emailKey=hash(a.email.toLowerCase()),pending=(await tx.get(firestore.doc('pendingCustomerRegistrations/'+emailKey))).data();
-    const disposableEmailKey=pending?.purpose==='disposable-test'&&pending.uid===a.uid&&pending.lsid===record.lovelySirenId?emailKey:null;
+    const disposableEmailKey=['disposable-test','disposable-acceptance'].includes(pending?.purpose)&&pending.uid===a.uid&&pending.lsid===record.lovelySirenId?emailKey:null;
     const googleEnrollment=a.provider==='google.com'?(await tx.get(firestore.doc('controlledEnrollmentEmails/'+emailKey))).data():null;
-    const disposableGoogleEmailKey=googleEnrollment?.purpose==='disposable-test'&&googleEnrollment.provider==='google.com'&&
+    const disposableGoogleEmailKey=['disposable-test','disposable-acceptance'].includes(googleEnrollment?.purpose)&&googleEnrollment.provider==='google.com'&&
      googleEnrollment.uid===a.uid&&googleEnrollment.lsid===record.lovelySirenId?emailKey:null;
     operationId=hash('delete:'+a.uid+':'+record.lovelySirenId);
     const opRef=firestore.doc('companyDeletionOperations/'+operationId);
@@ -87,6 +87,17 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
   const ref=firestore.doc('companyDeletionOperations/'+id),op=(await ref.get()).data();
   if(!op||op.secretHash!==hash(secret))fail(403,'invalid-operation');
   if(op.state==='completed')return {operationId:id,state:'completed'};
+  // Recheck protected roles and the identity fence before deleting Auth.
+  await firestore.runTransaction(async tx=>{
+   const [current,identity,admin,controlled,reviewer]=await tx.getAll(ref,
+    firestore.doc('lovelySirenIdentities/'+op.lsid),firestore.doc('adminPermissions/'+op.uid),
+    firestore.doc('companyControlledAccounts/'+op.uidKey),firestore.doc('reviewerAccessGrants/'+hash('rta:'+op.lsid)));
+   const c=current.data(),r=identity.data(),p=controlled.data();
+   if(!c||c.secretHash!==hash(secret)||c.uid!==op.uid||c.lsid!==op.lsid||r?.state!=='closing'||r.firebaseUid!==op.uid)
+    fail(409,'lifecycle-conflict');
+   if(admin.exists||reviewer.exists||p?.enabled===true&&['permanent-player','play-reviewer'].includes(p.purpose))
+    fail(403,'controlled-player-protected');
+  });
   // Each call performs a bounded unit of work. The operation secret remains
   // valid across retries; a transaction advances only after the batch commits.
   if(!op.authDeleted)try{await auth.deleteUser(op.uid);}catch(e){
@@ -137,14 +148,15 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    for(const [product,key] of Object.entries(index)){
     tx.delete(firestore.doc('productIdentityLinks/'+key));
     tx.delete(firestore.doc('companyProductOwners/'+hash(product+':'+current.lsid)));
+     if(product==='rta')tx.delete(firestore.doc('companyProductLaunches/'+hash('rta:'+current.lsid)));
    }
    tx.delete(indexRef);
    for(const collection of ['companyProfiles','companyPrivateProfiles','companyProgress','companyRewards','companyAvatarInventory','companyEventInbox','companyStatistics'])
     tx.delete(firestore.doc(collection+'/'+current.lsid));
    tx.delete(firestore.doc('pendingCompanyRegistrations/'+current.uidKey));
    tx.delete(firestore.doc('companyUidTestPermits/'+current.uidKey));
-   if(pending?.purpose==='disposable-test'&&pending.uid===current.uid&&pending.lsid===current.lsid)tx.delete(pendingRef);
-   if(googleEnrollment?.purpose==='disposable-test'&&googleEnrollment.provider==='google.com'&&
+   if(['disposable-test','disposable-acceptance'].includes(pending?.purpose)&&pending.uid===current.uid&&pending.lsid===current.lsid)tx.delete(pendingRef);
+   if(['disposable-test','disposable-acceptance'].includes(googleEnrollment?.purpose)&&googleEnrollment.provider==='google.com'&&
     googleEnrollment.uid===current.uid&&googleEnrollment.lsid===current.lsid)tx.delete(googleEnrollmentRef);
    if(name?.lsid===current.lsid)tx.delete(nameRef);
    tx.set(identityRef,{lovelySirenId:current.lsid,state:'deleted',deletedAt:clock()});
