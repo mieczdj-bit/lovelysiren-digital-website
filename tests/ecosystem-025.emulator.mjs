@@ -33,7 +33,7 @@ try{
   assert.equal((await portal.account(token)).balance,45);
   assert.equal((await portal.account(token)).achievementTotal,3);
  }
- await db.doc('companyProductOwners/'+hash('rta:'+a.lovelySirenId)).set({productKey:'test'});
+ await db.doc('companyProductOwners/'+hash('rta:'+a.lovelySirenId)).set({lsid:a.lovelySirenId,productKey:'test'});
  await db.doc('companyProductIndex/'+a.lovelySirenId).set({rta:'test'});
  const event={lovelySirenId:a.lovelySirenId,eventId:'event-1',gameId:'rta',kind:'achievement',achievementId:'first-win'};
  await Promise.all(Array.from({length:3},()=>features.ingest(event,'trusted')));

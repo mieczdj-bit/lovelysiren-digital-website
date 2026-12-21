@@ -53,7 +53,7 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
   // Only a trusted product backend can submit validated gameplay or award evidence.
   async ingest(input,authorization){
    if(!enabled())fail(503,'not-ready');const service=await authorizeService(authorization);
-   fields(input,['lovelySirenId','eventId','gameId','kind','achievementId','stat','value']);
+   fields(input,['lovelySirenId','eventId','gameId','kind','achievementId','stat','value','detail']);
    if(!/^lsid_[0-9a-f-]{36}$/.test(input.lovelySirenId||'')||!key(input.eventId)||!key(input.gameId)||!['stat','achievement'].includes(input.kind))fail(400,'invalid-input');
    if(input.kind==='stat'&&(!key(input.stat)||!Number.isSafeInteger(input.value)||input.value<0||input.value>1000000)||input.kind==='achievement'&&!key(input.achievementId))fail(400,'invalid-input');
    return firestore.runTransaction(async tx=>{
@@ -62,13 +62,13 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     assertEcosystemAccess(identity,input.kind==='stat'?'statistics':'achievements',...(input.kind==='achievement'?['pearls']:[]));
     if(!cfg.products?.includes(service.product))fail(403,'product-not-authorized');
     const owner=(await tx.get(doc('companyProductOwners',hash(service.product+':'+input.lovelySirenId)))).data();
-    if(!owner)fail(403,'product-not-linked');
+    if(owner?.lsid!==input.lovelySirenId)fail(403,'product-not-linked');
     const inboxRef=doc('companyEventInbox',input.lovelySirenId),progressRef=doc('companyProgress',input.lovelySirenId),rewardRef=doc('companyRewards',input.lovelySirenId);
     const eventRef=doc('companyEventRecords',hash(input.lovelySirenId+':'+service.product+':'+input.eventId));
     const recordKey=input.kind==='stat'?service.product+'.'+input.gameId+'.'+input.stat:service.product+'.'+input.achievementId;
     const recordRef=doc(input.kind==='stat'?'companyStatisticRecords':'companyAchievementRecords',hash(input.lovelySirenId+':'+recordKey));
     const [is,ps,rs,es,recordSnap]=await tx.getAll(inboxRef,progressRef,rewardRef,eventRef,recordRef),inbox=is.data()||{},p=ps.data()||{stats:{},achievements:{}},r=rs.data()||empty();
-    const eventKey=hash(service.product+':'+input.eventId),fingerprint=hash(JSON.stringify([input.gameId,input.kind,input.achievementId||null,input.stat||null,input.value??null]));
+    const eventKey=hash(service.product+':'+input.eventId),fingerprint=hash(JSON.stringify([input.gameId,input.kind,input.achievementId||null,input.stat||null,input.value??null,...(input.detail===undefined?[]:[input.detail])]));
     const priorEvent=es.data()?.fingerprint||inbox[eventKey];
     if(priorEvent){if(priorEvent!==fingerprint)fail(409,'event-conflict');return {duplicate:true};}
     const existing=recordSnap.data();
@@ -77,9 +77,16 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
      const old=existing?.value??p.stats[recordKey]??0;
      // RTA's plateMaximum is the most plates in one game, never an additive count.
      if(service.product==='rta'&&input.gameId==='license-plate-hunt'&&input.stat==='plate-maximum'&&input.value>50)fail(400,'invalid-input');
-     const next=service.product==='rta'&&input.gameId==='license-plate-hunt'&&input.stat==='plate-maximum'?Math.max(old,input.value):old+input.value;
+     let next=service.product==='rta'&&input.gameId==='license-plate-hunt'&&input.stat==='plate-maximum'?Math.max(old,input.value):old+input.value;
+     let distinct;
+     if(service.product==='rta'&&input.gameId==='road-bingo'&&input.stat==='bingo-patterns'){
+      const allowed=['single-line','four-corners','postage-stamp','six-pack','letter-x','small-picture-frame','picture-frame','blackout'];
+      if(!allowed.includes(input.detail)||input.value!==1)fail(400,'qualifying-value-required');
+      if(old&&!Array.isArray(existing?.distinct))fail(409,'stat-review-required');
+      distinct=[...new Set([...(existing?.distinct||[]),input.detail])].sort();next=distinct.length;
+     }else if(input.detail!==undefined)fail(400,'invalid-input');
      if(!Number.isSafeInteger(next))fail(409,'stat-overflow');
-     tx.set(recordRef,{lsid:input.lovelySirenId,key:recordKey,value:next});
+     tx.set(recordRef,{lsid:input.lovelySirenId,key:recordKey,value:next,...(distinct?{distinct}:{})});
     }else{
      const aid=service.product+'.'+input.achievementId,definition=cfg.achievements?.[aid];
      if(!definition||definition.retired||definition.gameId!==input.gameId||!Number.isSafeInteger(definition.points)||definition.points<0||definition.points>100000)fail(403,'achievement-unapproved');

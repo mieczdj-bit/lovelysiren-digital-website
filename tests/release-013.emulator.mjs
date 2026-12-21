@@ -17,7 +17,7 @@ const id='lsid_12345678-1234-1234-1234-123456789abc',other='lsid_22345678-1234-1
 const service=async()=>({product:'rta'}),context={authenticate:async t=>t,read:async(tx,t)=>{
  const r=(await tx.get(db.doc('lovelySirenIdentities/'+t))).data();if(!r)throw Error('unknown');return {record:r};}};
 try{
- await db.doc('accountControls/features').set({enabled:true,mode:'controlled-test',products:['rta'],stats:{rta:{'license-plate-hunt':['plate-maximum']}},avatarCollections:[{id:'special-one',kind:'special',collection:'promo',artwork:'one.webp'}]});
+ await db.doc('accountControls/features').set({enabled:true,mode:'controlled-test',products:['rta'],stats:{rta:{'license-plate-hunt':['plate-maximum'],'road-bingo':['bingo-patterns']}},avatarCollections:[{id:'special-one',kind:'special',collection:'promo',artwork:'one.webp'}]});
  for(const lsid of [id,other])await db.doc('lovelySirenIdentities/'+lsid).set({lovelySirenId:lsid,state:'active',membership:'basic'});
  await db.doc('companyProductOwners/'+hash('rta:'+id)).set({lsid:id,productKey:'a'.repeat(64)});
  await db.doc('companyProductIndex/'+id).set({rta:'a'.repeat(64)});
@@ -39,6 +39,13 @@ try{
  const plateKey='rta.license-plate-hunt.plate-maximum';
  assert.equal((await db.doc('companyStatisticRecords/'+hash(id+':'+plateKey)).get()).data().value,30);
  await assert.rejects(()=>features.ingest({...plate,eventId:'plate-invalid',value:51},'service'));
+ const pattern={lovelySirenId:id,gameId:'road-bingo',kind:'stat',stat:'bingo-patterns',value:1,detail:'four-corners'};
+ await features.ingest({...pattern,eventId:'pattern-one'},'service');
+ await features.ingest({...pattern,eventId:'pattern-two'},'service');
+ await features.ingest({...pattern,eventId:'pattern-three',detail:'blackout'},'service');
+ const patternKey='rta.road-bingo.bingo-patterns';
+ assert.equal((await db.doc('companyStatisticRecords/'+hash(id+':'+patternKey)).get()).data().value,2);
+ await assert.rejects(()=>features.ingest({...pattern,eventId:'pattern-bad',detail:'invalid'},'service'));
  assert.equal((await portal.account(id)).balance,0);assert.equal((await game({lovelySirenId:id,operation:'profile'},'service')).balance,0);
  await db.doc('companyProgress/'+id).set({legacy:true});
  assert.equal((await portal.account(id)).balance,null);assert.equal((await game({lovelySirenId:id,operation:'profile'},'service')).balance,null);

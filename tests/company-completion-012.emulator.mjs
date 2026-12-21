@@ -27,6 +27,8 @@ const policy={approved:true,minimumAge:18,termsVersion:'v1',privacyVersion:'v2',
  privacy:{kind:'website-privacy',status:'test-fixture',version:'v2',effectiveDate:'2026-01-01',sha256:'b'.repeat(64),url:'https://example.test/privacy'}}};
 let uid,otherUid;
 try{
+ // Other suites may share this emulator and change catalog points.
+ await db.doc('accountControls/features').delete();
  const env={COMPANY_CUSTOMER_WEBSITE_ACHIEVEMENTS_ENABLED:'true',COMPANY_RELEASE_CONFIG:JSON.stringify({
   customerWebsiteAchievementsAuthorization:{mode:'website-events-v1',reference:'local-test-012',approvedAt:now}})};
  assert.equal(customerActivityAllowed(env,()=>true,'achievements'),true);

@@ -21,6 +21,9 @@ allocate stable event IDs before submission. Do not send raw game text or person
 The separate legacy achievement metric `rta.license-plate-hunt.plate-maximum` uses maximum
 aggregation (0–50), as defined by the RTA single-game achievement source. It is not the lifetime
 state union. Existing records are preserved; any historically inflated values require review.
+Legacy `road-bingo.bingo-patterns` accepts `value:1` and a `detail` from the eight RTA pattern
+IDs. It unions distinct patterns and rejects unreviewed legacy counts. Other legacy `games` and
+`days` metrics require RTA-confirmed qualifying events and attribution before activation.
 
 ## Inventory, Pearls and mailbox
 
@@ -67,6 +70,10 @@ an authorized pending registration, or a short-lived UID-bound membership upgrad
 Google sign-in remains independent. The legacy RTDB sign-in guard is outside this package.
 Verify Identity Platform blocking registration and direct SDK/REST signup and linking
 behavior in approved staging before activation.
+The new blocking hook needs the existing restricted company Firestore read permissions;
+register it only after CPO approval. Its temporary upgrade grants use the existing
+`membershipGrants` TTL and deletion cleanup. Firebase emulators do not prove live blocking
+hook registration, provider-link behavior or revocation enforcement.
 `registration.prepare.v1` is the company HTTP route; the older `registration.password.v1`
 in the historical staging client is not a supported company route. The native transport does
 not allow anonymous registration preparation; use the approved browser enrollment flow or
@@ -81,3 +88,12 @@ gameplay mapping. CPO approval is required for caller allowlisting, IAM/OAuth ch
 controlled identities and live purchase verification. Leave public enrollment closed. Roll back to
 the prior deployed revision and disable the affected service gate if an acceptance check fails.
 Do not delete ledger, identity or statistic records during rollback. This pass performs no deployment.
+
+## Local validation
+
+With Node 22, Java 21 and locked dependencies installed, run `npm test` and
+`node scripts/test-release-013.cjs`. The latter starts isolated demo Auth and Firestore
+emulators with `firebase/company-firestore.rules`, then runs the Release 013, ecosystem
+026A and company completion suites. Use the existing browser refinement suite after building
+its local customer overlay. The build script `node scripts/build-company-024.mjs` includes
+the pinned statistics JSON in the isolated deployment package.
