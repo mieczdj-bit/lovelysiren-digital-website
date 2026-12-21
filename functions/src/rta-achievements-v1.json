@@ -1,0 +1,164 @@
+{
+  "rta.rta-ach-001": {
+    "title": "Eagle Eyes",
+    "description": "Discover 25 items.",
+    "gameId": "scavenger-hunt",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-001.webp"
+  },
+  "rta.rta-ach-002": {
+    "title": "Nothing Gets Past Me",
+    "description": "Discover 100 items.",
+    "gameId": "scavenger-hunt",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-002.webp"
+  },
+  "rta.rta-ach-003": {
+    "title": "That's a Bingo!",
+    "description": "Complete your first winning Bingo card.",
+    "gameId": "road-bingo",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-003.webp"
+  },
+  "rta.rta-ach-004": {
+    "title": "Bingo Master",
+    "description": "Win using all eight Bingo patterns.",
+    "gameId": "road-bingo",
+    "origin": "rta",
+    "points": 150,
+    "version": 1,
+    "artwork": "rta-ach-004.webp"
+  },
+  "rta.rta-ach-005": {
+    "title": "Are We There Yet?",
+    "description": "Find 10 different American state plates in a single game.",
+    "gameId": "license-plate-hunt",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-005.webp"
+  },
+  "rta.rta-ach-006": {
+    "title": "Across America",
+    "description": "Find all 50 American state plates in a single game.",
+    "gameId": "license-plate-hunt",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-006.webp"
+  },
+  "rta.rta-ach-007": {
+    "title": "Turn It Up!",
+    "description": "Play 25 music categories.",
+    "gameId": "music-wheel",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-007.webp"
+  },
+  "rta.rta-ach-008": {
+    "title": "Road Trip Rockstar",
+    "description": "Play 100 music categories.",
+    "gameId": "music-wheel",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-008.webp"
+  },
+  "rta.rta-ach-009": {
+    "title": "Now I Know My ABC's",
+    "description": "Give 25 correct answers.",
+    "gameId": "abcs",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-009.webp"
+  },
+  "rta.rta-ach-010": {
+    "title": "Alphabet Champion",
+    "description": "Give 100 correct answers.",
+    "gameId": "abcs",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-010.webp"
+  },
+  "rta.rta-ach-011": {
+    "title": "Roadblock Cleared",
+    "description": "Successfully solve 10 words.",
+    "gameId": "roadblock",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-011.webp"
+  },
+  "rta.rta-ach-012": {
+    "title": "Not a Scratch",
+    "description": "Solve a word of five or more letters without an incorrect guess.",
+    "gameId": "roadblock",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-012.webp"
+  },
+  "rta.rta-ach-013": {
+    "title": "Private Investigator",
+    "description": "Successfully solve five mysteries.",
+    "gameId": "twenty-questions",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-013.webp"
+  },
+  "rta.rta-ach-014": {
+    "title": "Elementary, My Dear",
+    "description": "Solve a mystery in five questions or fewer.",
+    "gameId": "twenty-questions",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-014.webp"
+  },
+  "rta.rta-ach-015": {
+    "title": "First of Many",
+    "description": "Win your first multiplayer game.",
+    "gameId": "general",
+    "origin": "rta",
+    "points": 50,
+    "version": 1,
+    "artwork": "rta-ach-015.webp"
+  },
+  "rta.rta-ach-016": {
+    "title": "King of the Road",
+    "description": "Win 10 multiplayer games.",
+    "gameId": "general",
+    "origin": "rta",
+    "points": 125,
+    "version": 1,
+    "artwork": "rta-ach-016.webp"
+  },
+  "rta.rta-ach-017": {
+    "title": "Arcade Explorer",
+    "description": "Play all seven RTA games.",
+    "gameId": "general",
+    "origin": "rta",
+    "points": 100,
+    "version": 1,
+    "artwork": "rta-ach-017.webp"
+  },
+  "rta.rta-ach-018": {
+    "title": "Back for More",
+    "description": "Play RTA on five different days.",
+    "gameId": "general",
+    "origin": "rta",
+    "points": 125,
+    "version": 1,
+    "artwork": "rta-ach-018.webp"
+  }
+}

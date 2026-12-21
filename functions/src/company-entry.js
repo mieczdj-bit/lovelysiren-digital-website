@@ -29,6 +29,7 @@ import {createAdminDelivery} from './admin-delivery.js';
 import {createAdminSessionHandler} from './admin-handler.js';
 import {createProductLinking} from './product-linking.js';
 import {createServiceAuthorizer} from './identity-service-auth.js';
+import {IdentityError} from './identity.js';
 import {serviceAuthCheck} from './service-auth-check.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
@@ -74,7 +75,9 @@ const reviewerAccess=createReviewerAccess({firestore,auth,projectId:project,auth
 const activityAllowed=scope=>customerActivityAllowed(process.env,identityEnabled,scope);
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED'),websiteEnabled:()=>activityAllowed('achievements')});
 const lifetimeStatistics=createLifetimeStatistics({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
-const rtaLaunch=createRtaLaunchRecorder({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')&&gateEnabled('COMPANY_LINKS_ENABLED')});
+// Launch recording stays independently closed until Play signing and installed-app
+// attestation are verified for the intended release.
+const rtaLaunch=createRtaLaunchRecorder({firestore,authorizeService,enabled:()=>process.env.COMPANY_RTA_LAUNCH_ENABLED==='true'&&gateEnabled('COMPANY_FEATURES_ENABLED')&&gateEnabled('COMPANY_LINKS_ENABLED')});
 const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const sharing=createAchievementSharing({db:firestore,context,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const portal=createCustomerPortal({firestore,context,enabled:()=>gateEnabled('COMPANY_PORTAL_ENABLED')});
@@ -187,7 +190,7 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    capabilities:{websiteAchievements:activityAllowed('achievements')||
     origin==='https://account.lovelysirendigital.com'&&await features.disposableWebsiteEligible(token),mailbox:activityAllowed('mailbox')}
   }:{})});
- }catch(e){return res.status(e instanceof AccountError?e.status:503).json({error:e instanceof AccountError?e.code:'temporarily-unavailable'});}
+ }catch(e){const known=e instanceof AccountError||e instanceof IdentityError;return res.status(known?e.status:503).json({error:known?e.code:'temporarily-unavailable'});}
 });
 export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeoutSeconds:7,...(process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT}:{})},async event=>{
  if(!activationValid()||(!enabled()&&!adminEnabled()))throw new HttpsError('permission-denied','Enrollment unavailable.');
