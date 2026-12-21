@@ -5,13 +5,15 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
 const platforms=new Set(['android','ios','windows','macos','linux']);
 export const rtaLaunchKey=lsid=>hash('rta:'+lsid);
-export async function verifiedRtaLaunch(tx,db,lsid,now=Date.now()){
- const key=rtaLaunchKey(lsid),[launch,owner]=await tx.getAll(db.doc('companyProductLaunches/'+key),db.doc('companyProductOwners/'+key));
+export async function verifiedProductLaunch(tx,db,lsid,product,now=Date.now()){
+ if(typeof product!=='string'||!/^[-a-z0-9]{1,40}$/.test(product))return false;
+ const key=hash(product+':'+lsid),[launch,owner]=await tx.getAll(db.doc('companyProductLaunches/'+key),db.doc('companyProductOwners/'+key));
  const l=launch.data(),o=owner.data();
- return l?.event==='installed-app-opened'&&l.product==='rta'&&l.lsid===lsid&&platforms.has(l.platform)&&
+ return l?.event==='installed-app-opened'&&l.product===product&&l.lsid===lsid&&platforms.has(l.platform)&&
   Number.isSafeInteger(l.firstOpenedAt)&&l.firstOpenedAt>0&&l.firstOpenedAt<=now&&
   typeof l.productKey==='string'&&/^[a-f0-9]{64}$/.test(l.productKey)&&o?.lsid===lsid&&o.productKey===l.productKey;
 }
+export const verifiedRtaLaunch=(tx,db,lsid,now=Date.now())=>verifiedProductLaunch(tx,db,lsid,'rta',now);
 
 // Only the trusted RTA backend may attest a verified installed-app launch.
 export function createRtaLaunchRecorder({firestore,authorizeService,enabled=()=>false,clock=Date.now}){

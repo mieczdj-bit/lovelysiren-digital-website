@@ -26,7 +26,7 @@ try{
  await db.doc('accountControls/basicIdentity').set({enabled:true,mode:'controlled-test',policy});
  await db.doc('accountControls/features').set({enabled:true,mode:'controlled-test',products:['rta'],stats:{rta:{rta:['wins']}},achievements:{'rta.first-win':{title:'First win',gameId:'rta',points:20,version:1,origin:'rta',artwork:'test.svg'}}});
  for(const sub of Object.values(subjects))await db.doc('basicIdentityTestSubjects/'+hash('google.com:'+sub)).set({enabled:true,expiresAt:now+3600000});
- const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts),input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+ const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts),input={firstName:'Local',lastName:'Tester',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
  const [a,b]=await Promise.all([basic(input,'basic'),basic(input,'full')]);
  const context=createAccountContext(opts),features=createCompanyFeatures({...opts,context,authorizeService:async()=>({product:'rta'})}),portal=createCustomerPortal({...opts,context});
  // Exercise the approved production control without enabling any live service.
@@ -51,7 +51,7 @@ try{
  assert.equal((await portal.account('basic')).balance,65);
  await db.doc('accountControls/features').update({'achievements.rta.first-win':null}).catch(()=>{});
  await features.claimStandard({avatarId:'cartoon-1'},'basic');await features.selectAvatar({avatarId:'cartoon-1'},'basic');
- await features.claimStandard({avatarId:'road-1'},'basic');await assert.rejects(features.claimStandard({avatarId:'road-1'},'full'));
+ await assert.rejects(features.claimStandard({avatarId:'road-1'},'basic'));await assert.rejects(features.claimStandard({avatarId:'road-1'},'full'));
  await db.doc('adminPermissions/admin').set({enabled:true,roles:['administrator'],sessionExpiresAt:now+3600000});
  const sessions=createAdminAuth({db,auth,projectId,enabled:()=>true,verifyProvider:()=>true,verifyMfa:()=>true,verifySessionFactor:()=>true});
  const admin=createAdminPortal({db,sessionAuth:sessions,enabled:()=>true}),session=await sessions.start('admin'),catalog=createEcosystemAdmin({db,authorize:admin.authorize});
@@ -92,7 +92,7 @@ try{
  const publicView=await sharing.read(secret);assert.equal(publicView.title,'Welcome Aboard');assert.equal(publicView.origin,'company');
  assert.ok(!JSON.stringify(publicView).includes(a.lovelySirenId));assert.ok(!JSON.stringify(publicView).includes('basic@example.test'));
  await assert.rejects(sharing.create('full','rta.first-win'));await assert.rejects(sharing.read('x'.repeat(43)));
- const current=(await portal.account('basic'));assert.match(current.companyUsername,/^Siren_/);assert.equal(current.displayName,current.companyUsername);
+ const current=(await portal.account('basic'));assert.match(current.companyUsername,/^Siren_/);assert.match(current.displayName,/^Player_/);assert.notEqual(current.displayName,current.companyUsername);
  const adminCatalog=createEcosystemAdmin({db,authorize:admin.authorize});
  await adminCatalog.restrict(session.secret,{lovelySirenId:a.lovelySirenId,blockedScopes:['achievements','pearls','mail','avatars','statistics','sharing','products','purchases'],reason:'test',confirmed:true});
  await assert.rejects(features.websiteVisit('basic'));await assert.rejects(features.ingest({...event,eventId:'blocked'},'trusted'));

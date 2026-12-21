@@ -1,3 +1,5 @@
+import {mailActive,mailEligible,linkedMailProducts} from './mail-eligibility.js';
+import {assertAvatarGrant} from './avatar-inventory.js';
 import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AccountError} from './accounts.js';
@@ -16,11 +18,15 @@ export function createMailboxActions({db,context,clock=Date.now,enabled=()=>fals
  const doc=(c,id)=>db.doc(c+'/'+id);
  async function authorized(tx,a,id,product){
   const {record}=await context.read(tx,a);assertEcosystemAccess(record,'mail');const snap=await tx.get(doc('adminMail',id)),m=snap.data(),lsid=record.lovelySirenId,now=clock();
-  if(!m||!['published','scheduled'].includes(m.status)||m.publishedAt>now||!Number.isFinite(m.data.expiresAt)||m.data.expiresAt<=now)fail(404,'not-found');
-  const aud=m.data.audience;let ok=aud.kind==='all'||aud.kind==='account'&&aud.accountId===lsid;
-  if(aud.kind==='products'){const idx=(await tx.get(doc('companyProductIndex',lsid))).data()||{};ok=aud.products.some(p=>(!product||p===product)&&(idx[p]||idx[p==='road-trip-arcade'?'rta':p]));}
-  if(aud.kind==='created')ok=Number.isFinite(record.createdAt)&&record.createdAt>=aud.from&&record.createdAt<=aud.to;
-  if(aud.kind==='entitlements'){const q=await tx.get(db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',lsid).limit(501));if(q.size>500)fail(409,'capacity-review-required');ok=q.docs.some(d=>d.data().state==='active'&&aud.skus.includes(d.data().product+':'+d.data().sku));}
+  if(!mailActive(m,now))fail(404,'not-found');
+  const aud=m.data.audience;
+  const index=product?null:(await tx.get(doc('companyProductIndex',lsid))).data()||{};
+  let purchases=[];
+  if(aud.kind==='entitlements'){
+   const q=await tx.get(db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',lsid).limit(501));
+   if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());
+  }
+  const ok=mailEligible(aud,{account:lsid,record,products:product?[product]:linkedMailProducts(index),purchases,product});
   if(!ok)fail(404,'not-found');return {lsid,m};
  }
  async function action(token,id,kind,product=null){
@@ -35,7 +41,7 @@ export function createMailboxActions({db,context,clock=Date.now,enabled=()=>fals
    if(kind==='read'){tx.set(stateRef,{...state,account:lsid,id,updatedAt:clock(),readAt:state.readAt||clock()});return {read:true};}
    if(kind==='claim'&&!rewards.length){tx.set(stateRef,{...state,account:lsid,id,updatedAt:clock(),readAt:state.readAt||clock()});return {read:true};}
    if(kind!=='claim')fail(400,'invalid-input');
-   const account=(await tx.get(doc('lovelySirenIdentities',lsid))).data();assertEcosystemAccess(account,'pearls','avatars');
+   const account=(await tx.get(doc('lovelySirenIdentities',lsid))).data();assertEcosystemAccess(account,...(rewards.some(v=>v.kind==='pearls')?['pearls']:[]),...(rewards.some(v=>v.kind==='avatar')?['avatars']:[]));
    if(claimed)return {duplicate:true};
    const rr=doc('companyRewards',lsid),ir=doc('companyAvatarInventory',lsid),ledger=rewards.map((_,i)=>doc('companyRewardTransactions',digest(lsid+':mail:'+id+':'+i)));
    const catalog=(await tx.get(doc('accountControls','features'))).data()?.avatarCollections||[];
@@ -48,6 +54,7 @@ export function createMailboxActions({db,context,clock=Date.now,enabled=()=>fals
    if(!Number.isSafeInteger(r.available)||r.available<0||!Number.isSafeInteger(r.lifetimeEarned)||r.lifetimeEarned<0||
     !Number.isSafeInteger(r.available+rewards.filter(v=>v.kind==='pearls').reduce((n,v)=>n+v.amount,0))||
     !Number.isSafeInteger(r.lifetimeEarned+rewards.filter(v=>v.kind==='pearls').reduce((n,v)=>n+v.amount,0)))fail(409,'balance-review-required');
+   for(const v of rewards)if(v.kind==='avatar')await assertAvatarGrant(tx,db,lsid,v.avatarId,catalog,clock());
    rewards.forEach((v,i)=>{
     if(snaps[i+2].exists)return;
     if(v.kind==='pearls'){r.available+=v.amount;r.lifetimeEarned+=v.amount;}

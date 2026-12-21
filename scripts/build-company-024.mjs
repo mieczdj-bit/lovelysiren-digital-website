@@ -9,6 +9,10 @@ function copy(file){
  const name=basename(file);if(seen.has(name))return;seen.add(name);
  if(!/^[a-z0-9-]+\.js$/.test(name)||/test|fixture|local|blocking-policy-test/i.test(name))throw Error('Unsafe source '+name);
  const source=readFileSync(file,'utf8');copyFileSync(file,resolve(out,'src',name));
+ for(const m of source.matchAll(/from\s*['"]\.\/([a-z0-9-]+\.json)['"]/g)){
+  if(!/^rta-statistics-v1\.json$/.test(m[1]))throw Error('Unsafe data source '+m[1]);
+  copyFileSync(resolve(dirname(file),m[1]),resolve(out,'src',m[1]));seen.add(m[1]);
+ }
  for(const m of source.matchAll(/(?:from\s*|import\s*\(?\s*)['"]\.\/([^'"]+\.js)['"]/g))copy(resolve(dirname(file),m[1]));
 }
 copy(resolve(root,'functions/src/company-entry.js'));

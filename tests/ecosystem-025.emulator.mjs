@@ -22,7 +22,7 @@ try{
  await db.doc('accountControls/basicIdentity').set({enabled:true,mode:'controlled-test',policy});
  await db.doc('accountControls/features').set({enabled:true,mode:'controlled-test',products:['rta'],stats:{rta:{rta:['wins']}},achievements:{'rta.first-win':{title:'First win',gameId:'rta',points:20,version:1,origin:'rta',artwork:'test.svg'}}});
  for(const sub of Object.values(subjects))await db.doc('basicIdentityTestSubjects/'+hash('google.com:'+sub)).set({enabled:true,expiresAt:now+3600000});
- const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts),input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+ const opts={firestore:db,auth,projectId,enabled:()=>true},basic=createGoogleBasicIdentity(opts),input={firstName:'Local',lastName:'Tester',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
  const [a,b]=await Promise.all([basic(input,'basic'),basic(input,'full')]);
  const context=createAccountContext(opts),features=createCompanyFeatures({...opts,context,authorizeService:async()=>({product:'rta'})}),portal=createCustomerPortal({...opts,context});
  // Simulate an upgraded identity while preserving the canonical ID.

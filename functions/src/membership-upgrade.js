@@ -3,6 +3,7 @@ import {expirationFields,validExpiration} from './retention.js';
 import {enrollmentMode,enrollmentPermit} from './enrollment-control.js';
 import {AccountError,publishedPolicies} from './accounts.js';
 import {companyPrincipal,readPrincipalPermit,validCompanyBinding,identityHash} from './company-principal.js';
+import {passwordSignInGrant} from './company-signin-guard.js';
 const fail=(s,c)=>{throw new AccountError(s,c);};
 export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>false,clock=Date.now}){
  async function principal(token){return companyPrincipal({auth,projectId,clock},token,{recent:true});}
@@ -29,6 +30,8 @@ export function createMembershipUpgrade({firestore,auth,projectId,enabled=()=>fa
     if(record.membership==='full')return {membership:'full',lovelySirenId:record.lovelySirenId};
     tx.create(firestore.doc('membershipGrants/'+identityHash(secret)),{uid:a.uid,subjectKey:record.subjectKey,lsid:record.lovelySirenId,
      terms:docs.terms.sha256,privacy:docs.privacy.sha256,...expirationFields(clock()+300000)});
+    const passwordGrant=passwordSignInGrant(a.uidKey,record,clock()+300000);
+    tx.set(firestore.doc(passwordGrant.ref),passwordGrant.data);
     return {grant:secret,membership:'basic',lovelySirenId:record.lovelySirenId};
    });
   },

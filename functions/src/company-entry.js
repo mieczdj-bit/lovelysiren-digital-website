@@ -1,3 +1,4 @@
+import {createLifetimeStatistics} from './lifetime-statistics.js';
 import {createAchievementSharing} from './achievement-sharing.js';
 import {createGameEcosystem} from './game-ecosystem.js';
 import {createEcosystemAdmin} from './ecosystem-admin.js';
@@ -5,7 +6,8 @@ import {initializeApp,getApps} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getFirestore} from 'firebase-admin/firestore';
 import {onRequest} from 'firebase-functions/v2/https';
-import {beforeUserCreated} from 'firebase-functions/v2/identity';
+import {beforeUserCreated,beforeUserSignedIn} from 'firebase-functions/v2/identity';
+import {companyPasswordSignInAllowed} from './company-signin-guard.js';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {createHash} from 'node:crypto';
 import {expirationFields} from './retention.js';
@@ -70,6 +72,7 @@ const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SE
 const reviewerAccess=createReviewerAccess({firestore,auth,projectId:project,authorizeService,enabled:()=>gateEnabled('COMPANY_REVIEWER_ACCESS_ENABLED')});
 const activityAllowed=scope=>customerActivityAllowed(process.env,identityEnabled,scope);
 const features=createCompanyFeatures({firestore,context,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED'),websiteEnabled:()=>activityAllowed('achievements')});
+const lifetimeStatistics=createLifetimeStatistics({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const rtaLaunch=createRtaLaunchRecorder({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')&&gateEnabled('COMPANY_LINKS_ENABLED')});
 const gameEcosystem=createGameEcosystem({firestore,authorizeService,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
 const sharing=createAchievementSharing({db:firestore,context,enabled:()=>gateEnabled('COMPANY_FEATURES_ENABLED')});
@@ -116,8 +119,9 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(!lifecycleEnabled()||req.method!=='POST'||!req.is('application/json')||req.rawBody?.length>1024)throw new AccountError(403,'not-authorized');
    return res.json(await lifecycle.resumeDeletion(req.body));
   }
-  if(['features.ingest.v1','product.link.complete.v1','ecosystem.game.v1','product.launch.v1'].includes(path)){
+  if(['statistics.ingest.v1','features.ingest.v1','product.link.complete.v1','ecosystem.game.v1','product.launch.v1'].includes(path)){
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
+   if(path==='statistics.ingest.v1')return res.json(await lifetimeStatistics(req.body,req.get('Authorization')));
    if(path==='product.launch.v1')return res.json(await rtaLaunch(req.body,req.get('Authorization')));
    if(path==='ecosystem.game.v1')return res.json(await gameEcosystem(req.body,req.get('Authorization')));
    return res.json(await (path==='features.ingest.v1'?features.ingest(req.body,req.get('Authorization')):links.complete(req.body,req.get('Authorization'))));
@@ -200,6 +204,16 @@ export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeou
  if(!controlledSignupAllowed({provider,emailVerified:event.data.emailVerified,mode,subjectPermit:permit.data(),
   emailPermit:ep,pending:p,adminPermit:adminPermit.data(),playerEnabled:enabled(),adminEnabled:adminEnabled(),now:Date.now()}))
   throw new HttpsError('permission-denied','Enrollment unavailable.');
+});
+
+export const lovelysirenCompanyBeforeSignIn=beforeUserSignedIn({...options,timeoutSeconds:7,...(process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT?{serviceAccount:process.env.ACCOUNT_AUTH_GUARD_SERVICE_ACCOUNT}:{})},async event=>{
+ const provider=authProviderForEvent(event);
+ if(activationValid()&&provider==='google.com')return;
+ let allowed=false;
+ if(activationValid()&&provider==='password'&&enabled()){
+  try{allowed=await companyPasswordSignInAllowed(firestore,event.data,Date.now(),project);}catch{}
+ }
+ if(!allowed)throw new HttpsError('permission-denied','Sign-in is not authorized.');
 });
 
 // Separate handlers keep public reads, administration and customer activation independent.

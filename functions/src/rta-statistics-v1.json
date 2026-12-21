@@ -1,0 +1,199 @@
+{
+  "productId": "road-trip-arcade",
+  "schemaVersion": 1,
+  "status": "development mapping pending company contract approval",
+  "statistics": [
+    {
+      "id": "eagle-eyes",
+      "name": "Eagle Eyes",
+      "definition": "Total objects found in Scavenger Hunt and Bingo.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "furry-friends-found",
+      "name": "Furry Friends Found",
+      "definition": "Cats, cows, horses, squirrels, sheep, goats and other furry animals spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "eyes-to-the-sky",
+      "name": "Eyes to the Sky",
+      "definition": "Birds, airplanes and other flying objects spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "things-that-go-vroom",
+      "name": "Things That Go Vroom",
+      "definition": "All vehicles spotted, including cars, trucks, tractors, bicycles, scooters, motorcycles, boats, trains and planes.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "truck-stop",
+      "name": "Truck Stop",
+      "definition": "Fire trucks, dump trucks, garbage trucks, tow trucks, tankers and other trucks spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "down-on-the-farm",
+      "name": "Down on the Farm",
+      "definition": "Barns, farm animals, tractors, fences, windmills and other farm-related discoveries.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "heavy-metal",
+      "name": "Heavy Metal",
+      "definition": "Cranes, heavy equipment, tractors and construction machinery spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "the-great-outdoors",
+      "name": "The Great Outdoors",
+      "definition": "Lakes, ponds, rivers, fallen trees, tree stumps and other natural features discovered.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "sign-of-the-times",
+      "name": "Sign of the Times",
+      "definition": "Road signs, billboards, mile markers and other signs spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "around-town",
+      "name": "Around Town",
+      "definition": "Schools, libraries, restaurants, fire stations and other community buildings spotted.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "snack-attack",
+      "name": "Snack Attack",
+      "definition": "Restaurants, pizza places, food trucks and other food-related discoveries.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "people-watcher",
+      "name": "People Watcher",
+      "definition": "People spotted running, sleeping, singing, dancing, talking, picking their noses and doing other activities.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "emergency-response",
+      "name": "Emergency Response",
+      "definition": "Police cars, fire trucks, police stations, fire stations and other emergency-related discoveries.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "the-united-states-of-you",
+      "name": "The United States of You",
+      "definition": "Unique state license plates discovered over your lifetime, out of 50.",
+      "units": "distinct US state codes",
+      "aggregation": "set-union-US-state-code",
+      "schemaVersion": 1
+    },
+    {
+      "id": "across-state-lines",
+      "name": "Across State Lines",
+      "definition": "Total state license plate discoveries across all your trips.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "thinking-cap-time",
+      "name": "Thinking Cap Time",
+      "definition": "Total time spent trying to think of ABC's answers, excluding paused timers.",
+      "units": "seconds",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "alphabet-soup",
+      "name": "Alphabet Soup",
+      "definition": "Total correct answers given while playing ABC's.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "curiosity-meter",
+      "name": "Curiosity Meter",
+      "definition": "Total questions used while playing 20 Questions.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "mystery-master",
+      "name": "Mystery Master",
+      "definition": "Secret words or phrases successfully guessed in 20 Questions.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "letter-detective",
+      "name": "Letter Detective",
+      "definition": "Correct letter guesses in Roadblock.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "breaking-through",
+      "name": "Breaking Through",
+      "definition": "Words successfully solved in Roadblock.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "road-trip-dj",
+      "name": "Road Trip DJ",
+      "definition": "New Music Wheel categories reached.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "bingo",
+      "name": "BINGO!",
+      "definition": "Winning Bingo patterns completed.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    },
+    {
+      "id": "mind-reader",
+      "name": "Mind Reader",
+      "definition": "Secret words or phrases successfully guessed in five questions or fewer.",
+      "units": "count",
+      "aggregation": "sum-deduplicated-event-deltas",
+      "schemaVersion": 1
+    }
+  ]
+}

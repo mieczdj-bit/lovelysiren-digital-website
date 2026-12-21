@@ -43,7 +43,8 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    assertEcosystemAccess(r,'profile');
    const avatars=(r.restrictions?.blockedScopes||[]).includes('avatars')?[]:await customerAvatarCatalog(tx,firestore,r.lovelySirenId);
    const protection=await deletionProtected(tx,a,r,protectedPlayer);
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.selectedAvatarId||'cartoon-1',avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protection};});},
+   const selected=r.selectedAvatarId||'cartoon-1';
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:avatars.some(a=>a.id===selected)?selected:null,avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protection};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{

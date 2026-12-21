@@ -1,3 +1,5 @@
+import {unifiedAvatars} from './avatar-inventory.js';
+import {confirmedCustomerBalance} from './customer-avatar-catalog.js';
 import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {createMailboxActions} from './mailbox-actions.js';
 import {AVATARS} from './ecosystem-catalog.js';
@@ -27,6 +29,8 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
     'companyProgress','companyRewards','companyAvatarInventory','companyProductIndex'
    ].map(c=>firestore.doc(c+'/'+id)),firestore.doc('accountControls/features'));
    const p=progress.data()||{},rw=rewards.data()||{},inv=inventory.data()||{},links=index.data()||{},cfg=features.data()||{};
+   const unified=r.restrictions?.blockedScopes?.includes('avatars')?{catalog:[],ownedIds:[]}:await unifiedAvatars(tx,firestore,id,clock(),cfg,inv);
+   const balance=r.restrictions?.blockedScopes?.includes('pearls')?null:await confirmedCustomerBalance(tx,firestore,id,rewards);
    const registry=productRegistry();
    // Registry IDs and product service IDs may differ; use an explicit mapping.
    const products=registry.filter(g=>links[g.serviceId||g.id]);
@@ -37,12 +41,12 @@ export function createCustomerPortal({firestore,context,enabled=()=>false,clock=
    const stats=await tx.get(firestore.collection('companyStatisticRecords').where('lsid','==',id).limit(501));
    if(stats.size>500)fail(409,'capacity-review-required');
    const count=await tx.get(firestore.collection('companyAchievementRecords').where('lsid','==',id).count());
-   return {lovelySirenId:id,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:r.restrictions?.blockedScopes?.includes('avatars')?null:r.selectedAvatarId||null,
+   return {lovelySirenId:id,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:unified.ownedIds.includes(r.selectedAvatarId)?r.selectedAvatarId:null,
     products:r.restrictions?.blockedScopes?.includes('products')?[]:products,purchases:r.restrictions?.blockedScopes?.includes('purchases')?[]:purchases.docs.map(d=>{const v=d.data();return {product:v.product,sku:v.sku,state:v.state,revision:v.revision}}),
-    achievements:r.restrictions?.blockedScopes?.includes('achievements')?[]:allowedDefinitions,achievementTotal:r.restrictions?.blockedScopes?.includes('achievements')?0:count.data().count,statistics:r.restrictions?.blockedScopes?.includes('statistics')?{}:Object.fromEntries(stats.docs.map(d=>[d.data().key,d.data().value])),balance:r.restrictions?.blockedScopes?.includes('pearls')?null:rw.available||0,lifetimeEarned:r.restrictions?.blockedScopes?.includes('pearls')?null:rw.lifetimeEarned||0,
+    achievements:r.restrictions?.blockedScopes?.includes('achievements')?[]:allowedDefinitions,achievementTotal:r.restrictions?.blockedScopes?.includes('achievements')?0:count.data().count,statistics:r.restrictions?.blockedScopes?.includes('statistics')?{}:Object.fromEntries(stats.docs.map(d=>[d.data().key,d.data().value])),balance:balance,lifetimeEarned:r.restrictions?.blockedScopes?.includes('pearls')?null:rw.lifetimeEarned||0,
     transactions:r.restrictions?.blockedScopes?.includes('pearls')?[]:Object.entries(rw.transactions||{}).map(([id,t])=>({id,...t})).sort((a,b)=>b.at-a.at),
-    ownedAvatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:Object.entries(inv.owned||{}).map(([id,v])=>({id,...v})),
-    catalog:{avatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:[...AVATARS,...(cfg.avatarCollections||[])].filter(v=>v.kind==='standard'||links[v.product]||inv.owned?.[v.id]),standard:AVATARS.filter(v=>v.kind==='standard').map(v=>v.id),premium:{}}};
+    ownedAvatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:unified.catalog,
+    catalog:{avatars:r.restrictions?.blockedScopes?.includes('avatars')?[]:unified.catalog,standard:AVATARS.filter(v=>v.kind==='standard').map(v=>v.id),premium:{}}};
   });
  }
  return {account,

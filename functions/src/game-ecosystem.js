@@ -1,3 +1,5 @@
+import {unifiedAvatars} from './avatar-inventory.js';
+import {confirmedCustomerBalance} from './customer-avatar-catalog.js';
 import {createAchievementSharing} from './achievement-sharing.js';
 import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {AccountError} from './accounts.js';
@@ -29,9 +31,10 @@ export function createGameEcosystem({firestore,authorizeService,enabled=()=>fals
   if(input.operation==='profile')return db.runTransaction(async tx=>{
    const {record}=await verify(tx);
    const [rs,iv]=await tx.getAll(db.doc('companyRewards/'+id),db.doc('companyAvatarInventory/'+id));
-   const reward=rs.data()||{},inventory=iv.data()||{};
+   const inventory=await unifiedAvatars(tx,db,id,clock(),undefined,iv.data()||{});
+   const balance=await confirmedCustomerBalance(tx,db,id,rs);
    const earned=await tx.get(db.collection('companyAchievementRecords').where('lsid','==',id).orderBy('completedAt','desc').limit(5));
-   return {version:1,lovelySirenId:id,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:record.selectedAvatarId||null,ownedAvatarIds:Object.keys(inventory.owned||{}),balance:reward.available||0,
+   return {version:1,lovelySirenId:id,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:inventory.ownedIds.includes(record.selectedAvatarId)?record.selectedAvatarId:null,ownedAvatarIds:inventory.ownedIds,balance,
     achievements:earned.docs.map(d=>{const {lsid,...v}=d.data();return v})};
   });
   if(input.operation==='share'){

@@ -1,3 +1,5 @@
+import {unifiedAvatars,assertAvatarGrant} from './avatar-inventory.js';
+import {confirmedCustomerBalance} from './customer-avatar-catalog.js';
 import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {productById} from './admin-products.js';
 import {WEBSITE_ACHIEVEMENTS,avatarById,achievementSnapshot} from './ecosystem-catalog.js';
@@ -28,22 +30,24 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
   async profile(token){const a=await authenticate(token);return firestore.runTransaction(async tx=>{
    await controlled(tx);const {record}=await read(tx,a);
    assertEcosystemAccess(record,'avatars','profile');
-   const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data()||{};
-   const opened=await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock());
-   const ownedAvatarIds=Object.keys(inv.owned||{}).filter(id=>avatarById(id)?.product!=='rta'||opened);
-   return {lovelySirenId:record.lovelySirenId,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:ownedAvatarIds.includes(record.selectedAvatarId)?record.selectedAvatarId:null,ownedAvatarIds};
+   const inventory=await unifiedAvatars(tx,firestore,record.lovelySirenId,clock());
+   const rewards=await tx.get(doc('companyRewards',record.lovelySirenId));
+   return {lovelySirenId:record.lovelySirenId,companyUsername:companyUsername(record),displayName:record.displayName||companyUsername(record),selectedAvatarId:inventory.ownedIds.includes(record.selectedAvatarId)?record.selectedAvatarId:null,ownedAvatarIds:inventory.ownedIds,balance:record.restrictions?.blockedScopes?.includes('pearls')?null:await confirmedCustomerBalance(tx,firestore,record.lovelySirenId,rewards)};
   });},
   async selectAvatar(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
    return firestore.runTransaction(async tx=>{await controlled(tx);const {record,ref}=await read(tx,a);assertEcosystemAccess(record,'avatars');const inv=(await tx.get(doc('companyAvatarInventory',record.lovelySirenId))).data();
-    const cfg=(await tx.get(doc('accountControls','features'))).data(),av=avatarById(input.avatarId,cfg.avatarCollections||[]);
-    if(av?.product==='rta'&&!await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock()))fail(403,'avatar-unavailable');
-    if(!inv?.owned?.[input.avatarId]){if(av?.kind!=='standard'&&av?.product!=='rta')fail(403,'avatar-not-owned');const ir=doc('companyAvatarInventory',record.lovelySirenId);tx.set(ir,{...(inv||{}),owned:{...(inv?.owned||{}),[input.avatarId]:{kind:av.kind}}});}tx.update(ref,{selectedAvatarId:input.avatarId});return {selectedAvatarId:input.avatarId};});
+    const cfg=(await tx.get(doc('accountControls','features'))).data()||{};
+    const av=await assertAvatarGrant(tx,firestore,record.lovelySirenId,input.avatarId,cfg.avatarCollections||[],clock());
+    const inventory=await unifiedAvatars(tx,firestore,record.lovelySirenId,clock(),cfg,inv||{});
+    if(!inventory.ownedIds.includes(input.avatarId))fail(403,'avatar-not-owned');
+    const ir=doc('companyAvatarInventory',record.lovelySirenId);
+    tx.set(ir,{...(inv||{}),owned:{...(inv?.owned||{}),[input.avatarId]:inv?.owned?.[input.avatarId]||{kind:av.kind}}});
+    tx.update(ref,{selectedAvatarId:input.avatarId});return {selectedAvatarId:input.avatarId};});
   },
   async claimStandard(input,token){fields(input,['avatarId']);if(!key(input.avatarId))fail(400,'invalid-input');const a=await authenticate(token);
-   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);assertEcosystemAccess(record,'avatars');const avatar=avatarById(input.avatarId,cfg.avatarCollections||[]);const idx=(await tx.get(doc('companyProductIndex',record.lovelySirenId))).data()||{};
-    if(avatar?.product==='rta'&&!await verifiedRtaLaunch(tx,firestore,record.lovelySirenId,clock()))fail(403,'avatar-unavailable');
-    if(avatar?.kind!=='standard'&&avatar?.product!=='rta'&&!(avatar?.kind==='game'&&idx[avatar.product])&&!cfg.standardAvatars?.includes(input.avatarId))fail(403,'avatar-unavailable');
-    const ref=doc('companyAvatarInventory',record.lovelySirenId),inv=(await tx.get(ref)).data()||{owned:{}};inv.owned[input.avatarId]??={kind:avatar?.kind==='game'?'game':'standard'};tx.set(ref,inv);return {owned:true};});
+   return firestore.runTransaction(async tx=>{const cfg=await controlled(tx),{record}=await read(tx,a);assertEcosystemAccess(record,'avatars');const avatar=await assertAvatarGrant(tx,firestore,record.lovelySirenId,input.avatarId,cfg.avatarCollections||[],clock());
+    if(avatar.kind==='special')fail(403,'avatar-unavailable');
+    const ref=doc('companyAvatarInventory',record.lovelySirenId),inv=(await tx.get(ref)).data()||{owned:{}};inv.owned??={};inv.owned[input.avatarId]??={kind:avatar.kind};tx.set(ref,inv);return {owned:true};});
   },
   async redeemAvatar(){fail(403,'redemption-disabled');},
   // Only a trusted product backend can submit validated gameplay or award evidence.
@@ -70,18 +74,25 @@ export function createCompanyFeatures({firestore,context,authorizeService,enable
     const existing=recordSnap.data();
     if(input.kind==='stat'){
      if(!cfg.stats?.[service.product]?.[input.gameId]?.includes(input.stat))fail(403,'stat-unapproved');
-     const next=(existing?.value??p.stats[recordKey]??0)+input.value;if(!Number.isSafeInteger(next))fail(409,'stat-overflow');
+     const old=existing?.value??p.stats[recordKey]??0;
+     // RTA's plateMaximum is the most plates in one game, never an additive count.
+     if(service.product==='rta'&&input.gameId==='license-plate-hunt'&&input.stat==='plate-maximum'&&input.value>50)fail(400,'invalid-input');
+     const next=service.product==='rta'&&input.gameId==='license-plate-hunt'&&input.stat==='plate-maximum'?Math.max(old,input.value):old+input.value;
+     if(!Number.isSafeInteger(next))fail(409,'stat-overflow');
      tx.set(recordRef,{lsid:input.lovelySirenId,key:recordKey,value:next});
     }else{
      const aid=service.product+'.'+input.achievementId,definition=cfg.achievements?.[aid];
      if(!definition||definition.retired||definition.gameId!==input.gameId||!Number.isSafeInteger(definition.points)||definition.points<0||definition.points>100000)fail(403,'achievement-unapproved');
      const tid='award.'+hash(aid),awardRef=doc('companyRewardTransactions',hash(input.lovelySirenId+':'+tid)),award=(await tx.get(awardRef)).data();
      if(!existing&&!p.achievements?.[aid]){
+      if(!award&&!r.transactions?.[tid]){
+       const balance=await confirmedCustomerBalance(tx,firestore,input.lovelySirenId,rs);
+       if(balance===null||!Number.isSafeInteger(r.lifetimeEarned)||r.lifetimeEarned<0||!Number.isSafeInteger(balance+definition.points)||!Number.isSafeInteger(r.lifetimeEarned+definition.points))fail(409,'balance-review-required');
+       r.available+=definition.points;r.lifetimeEarned+=definition.points;tx.create(awardRef,{lsid:input.lovelySirenId,kind:'award',achievementId:aid,delta:definition.points,at:clock()});tx.set(rewardRef,r);}
       tx.create(recordRef,{lsid:input.lovelySirenId,...achievementSnapshot(aid,definition,clock())});
-      if(!award&&!r.transactions?.[tid]){r.available+=definition.points;r.lifetimeEarned+=definition.points;tx.create(awardRef,{lsid:input.lovelySirenId,kind:'award',achievementId:aid,delta:definition.points,at:clock()});}
      }
     }
-    tx.create(eventRef,{lsid:input.lovelySirenId,fingerprint});tx.set(rewardRef,r);return {duplicate:false,...(input.kind==='achievement'&&!existing&&!p.achievements?.[recordKey]?{notification:{title:cfg.achievements[recordKey].title||recordKey,points:cfg.achievements[recordKey].points,artwork:cfg.achievements[recordKey].artwork||null}}:{})};
+    tx.create(eventRef,{lsid:input.lovelySirenId,fingerprint});return {duplicate:false,...(input.kind==='achievement'&&!existing&&!p.achievements?.[recordKey]?{notification:{title:cfg.achievements[recordKey].title||recordKey,points:cfg.achievements[recordKey].points,artwork:cfg.achievements[recordKey].artwork||null}}:{})};
    });
   },
   async websiteVisit(token,event='sign-in',product=null,{disposableOnly=false}={}){

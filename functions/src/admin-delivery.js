@@ -1,3 +1,4 @@
+import {mailActive,mailEligible,linkedMailProducts} from './mail-eligibility.js';
 import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AdminError} from './admin-portal.js';
@@ -8,8 +9,6 @@ const fail=(status,code)=>{throw new AdminError(status,code)};
 export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()=>null,verifyWriteAccount,registry=PRODUCTS}){
  const productCheck=p=>{if(!registry.some(g=>g.id===p&&g.active))fail(400,'invalid-product')};
  async function identity(token){if(!token)return null;const a=await authorizeCustomer(token);if(!accountOk(a))fail(403,'not-authorized');return a}
- const eligible=(a,product,account)=>a.kind==='all'||a.kind==='products'&&a.products.includes(product)||a.kind==='account'&&account===a.accountId;
- const active=(m,now)=>['published','scheduled'].includes(m.status)&&m.publishedAt<=now&&(!m.data.expiresAt||m.data.expiresAt>now);
  async function retrieve({product,token,after=0,company=false}){
   if(!company)productCheck(product);const account=await identity(token),now=clock();
   if(company&&!account)fail(403,'not-authorized');
@@ -17,7 +16,7 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   if(!Number.isFinite(cursor.at)||cursor.at<0||cursor.at>now||typeof cursor.id!=='string'||cursor.id.length>128)fail(400,'invalid-cursor');
   let products=company?[]:[product];
   if(company){const index=(await db.doc('companyProductIndex/'+account).get()).data()||{};
-   products=registry.filter(p=>p.active&&index[p.serviceId||p.id]).map(p=>p.id);
+   products=linkedMailProducts(index);
   }
   let record=null,purchases=[];
   if(account){record=(await db.doc('lovelySirenIdentities/'+account).get()).data();assertEcosystemAccess(record,'mail');const q=await db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',account).limit(501).get();if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());}
@@ -37,12 +36,10 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   const messages=docs.flatMap((d,i)=>{const m=d.data();
    const a=m.data.audience;
    if(!account&&(m.data.accountsOnly!==false||!['all','products'].includes(a.kind)))return [];
-   let allowed=a.kind==='all'||a.kind==='account'&&a.accountId===account||a.kind==='products'&&products.some(p=>a.products.includes(p));
-   if(a.kind==='created')allowed=!!record&&record.createdAt>=a.from&&record.createdAt<=a.to;
-   if(a.kind==='entitlements')allowed=!!account&&purchases.some(p=>p.state==='active'&&a.skus.includes(p.product+':'+p.sku));
+   const allowed=mailEligible(a,{account,record,products,purchases,product:company?null:product});
    if(!allowed)return [];
    if(reads[i]?.data()?.deletedAt)return [{id:d.id,removed:true,updatedAt:m.syncAt}];
-   if(!active(m,now))return [{id:d.id,removed:true,updatedAt:m.syncAt}];
+   if(!mailActive(m,now))return [{id:d.id,removed:true,updatedAt:m.syncAt}];
    return [{id:d.id,subject:m.data.subject,body:m.data.body,category:m.data.category,actionUrl:m.data.actionUrl||null,publishedAt:m.publishedAt,expiresAt:m.data.expiresAt||null,updatedAt:m.syncAt,readAt:reads[i]?.data()?.readAt||null,attachments:m.data.attachments||[],claimed:reads[i]?.data()?.claimed||false}];
   });
   return {messages,cursor:docs.length?{at:docs.at(-1).data().syncAt,id:docs.at(-1).id}:cursor,serverTime:now,hasMore:ordered.length>100};
@@ -61,12 +58,14 @@ export function createAdminDelivery({db,clock=Date.now,authorizeCustomer=async()
   const ref=db.doc('adminMail/'+id);
   await db.runTransaction(async tx=>{if(verifyWriteAccount&&await verifyWriteAccount(tx,token)!==account)fail(403,'not-authorized');
    const m=(await tx.get(ref)).data();
-   let allowed=m&&eligible(m.data.audience,product,account);
-   if(m&&product===null&&m.data.audience.kind==='products'){
-    const index=(await tx.get(db.doc('companyProductIndex/'+account))).data()||{};
-    allowed=registry.some(p=>p.active&&index[p.serviceId||p.id]&&m.data.audience.products.includes(p.id));
+   const record=(await tx.get(db.doc('lovelySirenIdentities/'+account))).data();assertEcosystemAccess(record,'mail');
+   const index=(await tx.get(db.doc('companyProductIndex/'+account))).data()||{};
+   let purchases=[];
+   if(m?.data?.audience?.kind==='entitlements'){
+    const q=await tx.get(db.collection('verifiedPurchaseLinks').where('lovelySirenId','==',account).limit(501));
+    if(q.size>500)fail(409,'capacity-review-required');purchases=q.docs.map(d=>d.data());
    }
-   if(!m||!active(m,clock())||!allowed)fail(404,'not-found');
+   if(!mailActive(m,clock())||!mailEligible(m.data.audience,{account,record,products:product? [product]:linkedMailProducts(index),purchases,product}))fail(404,'not-found');
    const read=db.doc('adminMailRead/'+hash(account+':'+id)),old=await tx.get(read);
    tx.set(read,{...(old.data()||{}),account,id,updatedAt:clock(),readAt:old.data()?.readAt||clock()});});
  }

@@ -21,7 +21,7 @@ function fixture(){
  const snap=k=>({exists:data.has(k),data:()=>structuredClone(data.get(k))});
  const firestore={doc:k=>k,runTransaction(fn){const op=pending.then(async()=>{
   const writes=new Map(),tx={getAll:async(...keys)=>keys.map(snap),get:async k=>snap(k),
-   create(k,v){if(data.has(k)||writes.has(k))throw Error('exists');writes.set(k,v);},
+   create(k,v){if(data.has(k)||writes.has(k))throw Error('exists');writes.set(k,v);},set(k,v){writes.set(k,v);},
    update(k,v){if(!data.has(k))throw Error('missing');writes.set(k,{...data.get(k),...v});}};
   const result=await fn(tx);for(const [k,v]of writes)data.set(k,v);return result;
  });pending=op.catch(()=>{});return op;}};
