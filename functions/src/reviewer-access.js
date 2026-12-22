@@ -1,5 +1,6 @@
 import {identityHash,uidIdentityKey,passwordAnchor} from './company-principal.js';
 import {AccountError} from './accounts.js';
+import {RTA_SKUS} from './rta-purchase-catalog.js';
 
 const fail=(s,c)=>{throw new AccountError(s,c);};
 const id=/^lsid_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -7,7 +8,7 @@ const key=/^[a-z0-9][a-z0-9._-]{0,79}$/;
 export const reviewerGrantKey=lsid=>identityHash('rta:'+lsid);
 export function validReviewerScope(s){
  const list=v=>Array.isArray(v)&&v.length>0&&v.length<=500&&new Set(v).size===v.length&&v.every(x=>typeof x==='string'&&key.test(x));
- const pairs={'base-content':'rta.base-content','theme-holiday':'rta.theme-holiday'};
+ const pairs={'base-content':RTA_SKUS[0],'theme-holiday':RTA_SKUS[1]};
  return !!s&&list(s.features)&&list(s.skus)&&
   s.features.every(f=>Object.hasOwn(pairs,f)&&s.skus.includes(pairs[f]))&&
   s.skus.every(sku=>s.features.some(f=>pairs[f]===sku));

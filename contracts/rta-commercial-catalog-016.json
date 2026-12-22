@@ -1,0 +1,12 @@
+{
+  "release": "LSD-RELEASE-016",
+  "product": "rta",
+  "androidPackage": "com.lovelysirendigital.roadtriparcade",
+  "products": [
+    {"playId":"road_trip_arcade_expanded_content","purchaseOptionId":"buy","sku":"rta.base-content","type":"permanent-non-consumable"},
+    {"playId":"road_trip_arcade_christmas_theme","purchaseOptionId":"buy","sku":"rta.theme-holiday","type":"permanent-non-consumable"}
+  ],
+  "purchaseActivation": false,
+  "reviewerActivation": "awaiting verified RTA binding and secure credential rotation",
+  "enrollment": "private adult tester permits only; public registration disabled"
+}

@@ -1,0 +1,163 @@
+{
+  "release": "LSD-RELEASE-016",
+  "observedAt": "2026-12-22",
+  "projectId": "lovelysirendigital-4efeb",
+  "projectNumber": "338166736333",
+  "revision": "lovelysirencompanyidentityapi-00018-faj",
+  "previousRevision": "lovelysirencompanyidentityapi-00017-jem",
+  "sourceArchiveSha256": "8778a7ac4c021c7c1923553d83d3feda254175ebc7030b10589fe6e27f5da1e4",
+  "firebasePublic": {
+    "authDomain": "lovelysirendigital-4efeb.firebaseapp.com",
+    "projectId": "lovelysirendigital-4efeb",
+    "appId": "1:338166736333:web:8f706b1c8d89b4698a5084",
+    "messagingSenderId": "338166736333",
+    "storageBucket": "lovelysirendigital-4efeb.firebasestorage.app",
+    "apiKeySource": "LSD-RELEASE-014-PRODUCTION.json#/firebasePublic/apiKey"
+  },
+  "apiBase": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi",
+  "endpoints": {
+    "service.auth-check.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/service.auth-check.v1",
+    "identity.resolve.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/identity.resolve.v1",
+    "identity.basic.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/identity.basic.v1",
+    "registration.prepare.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/registration.prepare.v1",
+    "product.link.challenge.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/product.link.challenge.v1",
+    "product.link.complete.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/product.link.complete.v1",
+    "features.ingest.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/features.ingest.v1",
+    "statistics.ingest.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/statistics.ingest.v1",
+    "ecosystem.game.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/ecosystem.game.v1",
+    "product.launch.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/product.launch.v1",
+    "purchase.apply.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/purchase.apply.v1",
+    "purchase.restore.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/purchase.restore.v1",
+    "reviewer.access.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/reviewer.access.v1",
+    "customer.ecosystem-read.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/customer.ecosystem-read.v1",
+    "customer.mailbox.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/customer.mailbox.v1",
+    "customer.mail-action.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/customer.mail-action.v1",
+    "profile.read.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/profile.read.v1",
+    "profile.update.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/profile.update.v1",
+    "avatar.select.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/avatar.select.v1",
+    "account.delete.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/account.delete.v1",
+    "account.delete-resume.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/account.delete-resume.v1",
+    "policy.accept.v1": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi/policy.accept.v1"
+  },
+  "policies": {
+    "approved": true,
+    "minimumAge": 18,
+    "termsVersion": "website-terms-v1.1",
+    "privacyVersion": "website-privacy-v1.2",
+    "documents": {
+      "terms": {
+        "status": "published",
+        "kind": "website-terms",
+        "version": "website-terms-v1.1",
+        "effectiveDate": "2026-12-10",
+        "sha256": "b7e2523f0b968bb6b7757430e7b0c4963112a0e6904784a7ef5768dfdd41d790",
+        "url": "https://lovelysirendigital.com/terms.html"
+      },
+      "privacy": {
+        "status": "published",
+        "kind": "website-privacy",
+        "version": "website-privacy-v1.2",
+        "effectiveDate": "2026-12-10",
+        "sha256": "2dc6d653e603bb6f2f2c36c510b3fe8b8c1b2be914b3cb16ad0ffc667c51eb40",
+        "url": "https://lovelysirendigital.com/privacy.html"
+      }
+    }
+  },
+  "oauth": {
+    "googleEnabled": true,
+    "companyWebClient": "338166736333-lb46jpiq60nlhdajchd6fisrpq32f1d3.apps.googleusercontent.com",
+    "externalWebClient": "64562967612-1ureijf0dmja316gh8hml4k19qtp29c7.apps.googleusercontent.com",
+    "externalWebSafelisted": true,
+    "androidClientsAdded": false,
+    "nativePlaySignedAcceptance": "pending"
+  },
+  "trustedRuntime": {
+    "email": "rta-production-runtime@road-trip-arcade.iam.gserviceaccount.com",
+    "subject": "115455960583015276235",
+    "audience": "https://us-central1-lovelysirendigital-4efeb.cloudfunctions.net/lovelysirenCompanyIdentityApi",
+    "issuer": [
+      "https://accounts.google.com",
+      "accounts.google.com"
+    ],
+    "maxTokenAgeSeconds": 300,
+    "productRegistry": "road-trip-arcade",
+    "serviceProduct": "rta",
+    "positiveLiveProbe": "pending RTA Writer"
+  },
+  "gates": {
+    "BASIC_IDENTITY_ENABLED": true,
+    "COMPANY_IDENTITY_ENABLED": true,
+    "COMPANY_LIFECYCLE_ENABLED": true,
+    "COMPANY_ADMIN_ENABLED": true,
+    "COMPANY_PUBLIC_ENROLLMENT_ENABLED": false,
+    "COMPANY_FEATURES_ENABLED": true,
+    "COMPANY_LINKS_ENABLED": true,
+    "COMPANY_RTA_LAUNCH_ENABLED": false,
+    "PURCHASE_LINKS_ENABLED": false,
+    "COMPANY_REVIEWER_ACCESS_ENABLED": false,
+    "COMPANY_PORTAL_ENABLED": false,
+    "COMPANY_PUBLIC_READ_ENABLED": false,
+    "COMPANY_CUSTOMER_ECOSYSTEM_READ_ENABLED": true,
+    "COMPANY_CUSTOMER_MAILBOX_ENABLED": true
+  },
+  "activationExpiresAt": "2027-01-20T22:30:29.714Z",
+  "catalog": {
+    "achievements": 18,
+    "pearls": 1500,
+    "lifetimeStatistics": 24,
+    "additive": 23,
+    "usStateUnion": 1,
+    "achievementSource": "functions/src/rta-achievements-v1.json",
+    "statisticsSource": "functions/src/rta-statistics-v1.json",
+    "artworkBase": "https://account.lovelysirendigital.com/art/"
+  },
+  "purchases": {
+    "enabled": false,
+    "mappings": {
+      "road_trip_arcade_expanded_content": "rta.base-content",
+      "road_trip_arcade_christmas_theme": "rta.theme-holiday"
+    },
+    "blockers": [
+      "Google Play Developer API access and verified ownership, restoration and refund evidence"
+    ],
+    "purchaseOptions": {
+      "road_trip_arcade_expanded_content": "buy",
+      "road_trip_arcade_christmas_theme": "buy"
+    },
+    "type": "permanent-non-consumable"
+  },
+  "reviewer": {
+    "enabled": false,
+    "grant": "not issued",
+    "blockers": [
+      "verified RTA product binding",
+      "secure credential rotation before external distribution",
+      "online revocation and expiry acceptance"
+    ]
+  },
+  "avatars": {
+    "standard": "preserved",
+    "rta": 10,
+    "launchEnabled": false,
+    "blocker": "Play-signed installed-app attestation"
+  },
+  "enrollment": {
+    "public": false,
+    "family": "awaiting four privately supplied approved identities",
+    "permitMaximumHours": 24,
+    "instructions": "See LSD-RELEASE-015-REPORT.md"
+  },
+  "hosting": {
+    "site": "lovelysiren-account",
+    "version": "d177509ef1e88125",
+    "rollbackVersion": "969564426913ab2a"
+  },
+  "liveAcceptance": {
+    "unauthenticatedDenials": "passed",
+    "artwork": "18 of 18 verified",
+    "authorizedRuntime": "pending",
+    "linkedAccountReplayIsolation": "pending",
+    "playDependent": "pending internal distribution",
+    "purchase": "disabled; corrected mapping control verified"
+  }
+}

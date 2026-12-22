@@ -16,7 +16,7 @@ const input={firstName:'Test',lastName:'Player',birthDate:'1990-01-01',accepted:
 function fixture(){
  const data=new Map([['accountControls/basicIdentity',{enabled:true,mode:'controlled-test',policy}],
  ['basicIdentityTestSubjects/'+hash('google.com:'+subject),{enabled:true,expiresAt:now+60000}],
- ['accountControls/purchaseLinks',{enabled:true,mode:'controlled-test',products:{rta:['truckload','holiday']}}]]);
+ ['accountControls/purchaseLinks',{enabled:true,mode:'controlled-test',products:{rta:['rta.base-content','rta.theme-holiday']}}]]);
  let pending=Promise.resolve();
  const snap=k=>({exists:data.has(k),data:()=>structuredClone(data.get(k))});
  const firestore={doc:k=>k,runTransaction(fn){const op=pending.then(async()=>{
@@ -35,7 +35,7 @@ const previous=process.env.FUNCTIONS_EMULATOR;process.env.FUNCTIONS_EMULATOR='tr
 test('concurrent Google enrollment and full upgrade retain canonical ID and purchases',async()=>{
  const f=fixture(),results=await Promise.all(Array.from({length:10},()=>f.basic(input,'google')));
  const id=results[0].lovelySirenId;assert.equal(new Set(results.map(r=>r.lovelySirenId)).size,1);assert.equal(results.filter(r=>r.created).length,1);
- const purchase={version:1,lovelySirenId:id,purchaseRef:'opaque_purchase_12345',sku:'truckload',revision:1,state:'active'};
+ const purchase={version:1,lovelySirenId:id,purchaseRef:'opaque_purchase_12345',sku:'rta.base-content',revision:1,state:'active'};
  await f.links(purchase,'trusted');
  const grant=await f.membership.prepare({accepted:true,termsVersion:'v1',privacyVersion:'v2'},'google');
  const upgraded=await f.membership.complete({grant:grant.grant},'password');
@@ -46,10 +46,10 @@ test('concurrent Google enrollment and full upgrade retain canonical ID and purc
 });
 test('purchase conflicts, replay, refund and service authorization',async()=>{
  const f=fixture(),{lovelySirenId:id}=await f.basic(input,'google');
- const p={version:1,lovelySirenId:id,purchaseRef:'opaque_purchase_12345',sku:'holiday',revision:1,state:'active'};
+ const p={version:1,lovelySirenId:id,purchaseRef:'opaque_purchase_12345',sku:'rta.theme-holiday',revision:1,state:'active'};
  await assert.rejects(f.links(p,'user'),/denied/);await f.links(p,'trusted');
  assert.deepEqual(await f.links(p,'trusted'),{version:1,status:'active',revision:1});
- await assert.rejects(f.links({...p,sku:'truckload'},'trusted'),e=>e.code==='ownership-conflict');
+ await assert.rejects(f.links({...p,sku:'rta.base-content'},'trusted'),e=>e.code==='ownership-conflict');
  await f.links({...p,revision:2,state:'refunded'},'trusted');
  await assert.rejects(f.links(p,'trusted'),e=>e.code==='revision-conflict');
  assert.equal((await f.restore({version:1,lovelySirenId:id,purchaseRef:p.purchaseRef},'trusted')).state,'refunded');

@@ -2,6 +2,7 @@ import {assertEcosystemAccess} from './ecosystem-access.js';
 import {createHash} from 'node:crypto';
 import {AccountError} from './accounts.js';
 import {serviceControlAllowed} from './service-control.js';
+import {RTA_SKUS} from './rta-purchase-catalog.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fail=(s,c)=>{throw new AccountError(s,c);};
 export function createPurchaseRestore({firestore,authorizeService,enabled=()=>false,clock=Date.now}){
@@ -14,7 +15,8 @@ export function createPurchaseRestore({firestore,authorizeService,enabled=()=>fa
    const c=control.data(),r=identity.data(),p=link.data();
    if(!serviceControlAllowed(c,clock())||!Array.isArray(c.products?.[service.product]))fail(503,'not-ready');
    assertEcosystemAccess(r,'purchases');if(!r||r.state!=='active'||r.lovelySirenId!==input.lovelySirenId)fail(403,'account-unavailable');
-   if(!p||p.product!==service.product||!c.products[service.product].includes(p.sku))fail(404,'purchase-not-found');
+   if(!p||p.product!==service.product||!c.products[service.product].includes(p.sku)||
+    service.product==='rta'&&!RTA_SKUS.includes(p.sku))fail(404,'purchase-not-found');
    if(p.lovelySirenId!==input.lovelySirenId){
     // The trusted product backend must freshly verify the store purchase and
     // ownership for this target. An ID or matching Google email is insufficient.
