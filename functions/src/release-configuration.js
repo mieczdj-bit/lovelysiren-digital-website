@@ -51,6 +51,15 @@ export function permanentAdminReference(config,now=Date.now()){
   Number.isSafeInteger(a.approvedAt)&&a.approvedAt>0&&a.approvedAt<=now
   ?a.reference:null;
 }
+export function publicEnrollmentReference(config,now=Date.now()){
+ const a=config?.publicEnrollmentAuthorization;
+ return a?.mode==='public-enrollment'&&typeof a.reference==='string'&&/^[A-Za-z0-9._-]{8,100}$/.test(a.reference)&&
+  Number.isSafeInteger(a.approvedAt)&&a.approvedAt>0&&a.approvedAt<=now&&
+  Array.isArray(a.gates)&&a.gates.length===2&&a.gates.includes('BASIC_IDENTITY_ENABLED')&&
+  a.gates.includes('COMPANY_PUBLIC_ENROLLMENT_ENABLED')&&
+  a.termsVersion===config?.policies?.termsVersion&&a.privacyVersion===config?.policies?.privacyVersion
+  ?a.reference:null;
+}
 export const CONTROLLED_PLAYER_GATES=Object.freeze(['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED']);
 export function controlledPlayerReference(config,now=Date.now()){
  const a=config?.controlledPlayerAuthorization;
@@ -66,7 +75,8 @@ export function validateRuntimeActivation(env, now=Date.now(), {allowExpiredTemp
  const adminOnly=requested.length===1&&requested[0]==='COMPANY_ADMIN_ENABLED';
  // An independently approved admin gate may coexist with player identity gates.
  // This scope still excludes every trusted-service and public gate.
- const playerIdentityOnly=requested.every(k=>['BASIC_IDENTITY_ENABLED','COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_ADMIN_ENABLED'].includes(k));
+ const playerIdentityOnly=requested.every(k=>['BASIC_IDENTITY_ENABLED','COMPANY_PUBLIC_ENROLLMENT_ENABLED',
+  'COMPANY_IDENTITY_ENABLED','COMPANY_LIFECYCLE_ENABLED','COMPANY_ADMIN_ENABLED'].includes(k));
  const errors=validateReleaseConfig(c,{adminOnly,playerIdentityOnly});
  const dependencies={
   COMPANY_PUBLIC_ENROLLMENT_ENABLED:['BASIC_IDENTITY_ENABLED'],
@@ -84,12 +94,15 @@ export function validateRuntimeActivation(env, now=Date.now(), {allowExpiredTemp
    !Array.isArray(c.serviceCallers)||c.serviceCallers.filter(x=>x?.product==='rta').length!==1))
   errors.push('Reviewed RTA caller and company audience required for reviewer access');
  const permanent=permanentAdminReference(c,now);
+ const publicEnrollment=publicEnrollmentReference(c,now);
  const controlled=controlledPlayerReference(c,now);
  if(c?.permanentAdministratorAuthorization&&!permanent)errors.push('Invalid permanent administrator authorization');
+ if(c?.publicEnrollmentAuthorization&&!publicEnrollment)errors.push('Invalid public enrollment authorization');
  if(c?.controlledPlayerAuthorization&&!controlled)errors.push('Invalid controlled player authorization');
  if(permanent&&!requested.includes('COMPANY_ADMIN_ENABLED'))errors.push('Permanent administrator gate required');
  if(controlled&&CONTROLLED_PLAYER_GATES.some(k=>!requested.includes(k)))errors.push('Controlled player gates required');
- const temporary=requested.filter(k=>!(permanent&&k==='COMPANY_ADMIN_ENABLED')&&!(controlled&&CONTROLLED_PLAYER_GATES.includes(k)));
+ const temporary=requested.filter(k=>!(permanent&&k==='COMPANY_ADMIN_ENABLED')&&
+  !(publicEnrollment&&k==='COMPANY_PUBLIC_ENROLLMENT_ENABLED')&&!(controlled&&CONTROLLED_PLAYER_GATES.includes(k)));
  const approval=c?.activationAuthorization;
  if(temporary.length&&(!approval||typeof approval.reference!=='string'||!nonempty(approval.reference)||
    !Number.isSafeInteger(approval.expiresAt)||(!allowExpiredTemporary&&approval.expiresAt<=now)||
@@ -111,6 +124,7 @@ export function releaseGateEnabled(env,gate,now=Date.now()){
  if(validateRuntimeActivation(env,now,{allowExpiredTemporary:true}).length)return false;
  const c=JSON.parse(env.COMPANY_RELEASE_CONFIG||'');
  if(gate==='COMPANY_ADMIN_ENABLED'&&permanentAdminReference(c,now))return true;
+ if(gate==='COMPANY_PUBLIC_ENROLLMENT_ENABLED'&&publicEnrollmentReference(c,now))return true;
  if(CONTROLLED_PLAYER_GATES.includes(gate)&&controlledPlayerReference(c,now))return true;
  return Number.isSafeInteger(c.activationAuthorization?.expiresAt)&&c.activationAuthorization.expiresAt>now;
 }

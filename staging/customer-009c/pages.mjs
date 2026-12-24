@@ -4,14 +4,10 @@ const personal=(prefix='')=>field('firstName','First name','text','autocomplete=
  field('lastName','Last name','text','autocomplete="family-name" maxlength="80"',prefix+'lastName')+field('birthDate','Date of birth','date','autocomplete="bday"',prefix+'birthDate');
 const message='<p id="form-message" class="account-message" role="status" aria-live="polite"></p>';
 export const pages={
- 'create.html':`<h1>Create Your LovelySiren Account</h1><p>Controlled enrollment is available to approved identities only.</p>
+ 'create.html':`<h1>Create Your LovelySiren Account</h1><p>Anyone with a verified Google account can register. No invitation is needed. Account creation is for adults 18 and older and requires your agreement to the current policies.</p>
  <button type="button" class="google-button" id="google">Continue with Google</button>
  <form id="google-details" hidden><h2>Complete your Google account setup</h2>${personal('google-')}${consent}<button class="account-primary">Create Basic account</button></form>
- <div class="account-or">OR</div><form id="password-register"><h2>Email and password</h2>
- ${field('invitation','Private invitation','password','autocomplete="off"')}${field('email','Email address','email','autocomplete="email"')}
- ${field('password','Password','password','autocomplete="new-password" minlength="15" maxlength="128"')}
- ${field('confirmPassword','Confirm password','password','autocomplete="new-password"')}${personal()}${consent.replaceAll('id="accepted"','id="password-accepted"').replaceAll('for="accepted"','for="password-accepted"')}
- <button class="account-primary">Create Account</button></form><p>Already registered? <a href="sign-in.html">Sign in</a></p>${message}`,
+ <p>Already registered? <a href="sign-in.html">Sign in</a></p>${message}`,
  'sign-in.html':`<h1>Welcome Back</h1><button id="google" class="google-button" type="button">Sign in with Google</button>
  <div class="account-or">OR</div><form id="password-login">${field('email','Email address','email','autocomplete="username"')}
  ${field('password','Password','password','autocomplete="current-password"')}<button class="account-primary">Sign In</button></form>

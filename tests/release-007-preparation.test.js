@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {verifyPublishedPolicies} from '../scripts/preflight-release-003.mjs';
-import {validateReleaseConfig,validateRuntimeActivation,GATES} from '../functions/src/release-configuration.js';
+import {validateReleaseConfig,validateRuntimeActivation,GATES,releaseGateEnabled} from '../functions/src/release-configuration.js';
 
 test('controlled hosting targets only the isolated company sites',()=>{
  const read=f=>JSON.parse(readFileSync(new URL('../'+f,import.meta.url),'utf8'));
@@ -48,6 +48,14 @@ test('admin-only activation does not require or authorize a game service caller'
  assert.deepEqual(validateRuntimeActivation({...player,COMPANY_LIFECYCLE_ENABLED:'true'},100),[]);
  assert.ok(validateRuntimeActivation({...player,COMPANY_FEATURES_ENABLED:'true'},100).length);
  assert.ok(validateRuntimeActivation({...player,COMPANY_PUBLIC_ENROLLMENT_ENABLED:'true'},100).length);
+ const publicEnrollmentAuthorization={mode:'public-enrollment',reference:'LSD-RELEASE-017',approvedAt:100,
+  gates:['BASIC_IDENTITY_ENABLED','COMPANY_PUBLIC_ENROLLMENT_ENABLED'],termsVersion:terms.version,privacyVersion:privacy.version};
+ const publicConfig={...JSON.parse(player.COMPANY_RELEASE_CONFIG),publicEnrollmentAuthorization};
+ const publicEnv={...player,COMPANY_PUBLIC_ENROLLMENT_ENABLED:'true',COMPANY_RELEASE_CONFIG:JSON.stringify(publicConfig)};
+ assert.deepEqual(validateRuntimeActivation(publicEnv,100),[]);
+ assert.equal(releaseGateEnabled(publicEnv,'COMPANY_PUBLIC_ENROLLMENT_ENABLED',Date.now()+10*365*86400000),true);
+ assert.ok(validateRuntimeActivation({...publicEnv,COMPANY_RELEASE_CONFIG:JSON.stringify({...publicConfig,
+  publicEnrollmentAuthorization:{...publicEnrollmentAuthorization,privacyVersion:'unapproved'}})},100).length);
  assert.ok(validateRuntimeActivation({...env,COMPANY_FEATURES_ENABLED:'true',COMPANY_IDENTITY_ENABLED:'true'},100).length);
  assert.ok(validateRuntimeActivation(env,200).length);
 });
