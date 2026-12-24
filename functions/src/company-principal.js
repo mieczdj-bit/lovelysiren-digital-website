@@ -60,10 +60,11 @@ export async function readPrincipalPermit(tx,db,a,anchor,now=Date.now(),{allowEm
  if(allowEmailEnrollment&&!anchor&&a.provider==='password'&&a.email){
   const p=(await tx.get(db.doc('pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase())))).data();
   if(p?.state==='prepared'&&Number.isSafeInteger(p.expiresAt)&&p.expiresAt>now&&
-   (!p.purpose||['play-reviewer','disposable-test'].includes(p.purpose))&&
+   (!p.purpose||['play-reviewer','disposable-test','public-enrollment'].includes(p.purpose))&&
    Number.isSafeInteger(p.permitExpiresAt)&&p.permitExpiresAt>now&&
    /^[A-Za-z0-9._-]{8,100}$/.test(p.approvalReference||''))
-   return {enabled:true,purpose:p.purpose||'play-reviewer',expiresAt:p.permitExpiresAt,approvalReference:p.approvalReference,emailEnrollment:true};
+   return {enabled:true,purpose:p.purpose||'play-reviewer',expiresAt:p.permitExpiresAt,approvalReference:p.approvalReference,
+    publicEnrollment:p.purpose==='public-enrollment',emailEnrollment:true};
  }
  return null;
 }

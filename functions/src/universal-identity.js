@@ -24,6 +24,7 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
    if(!mode||!enabled())fail(503,'not-ready');
    const permit=await readPrincipalPermit(tx,firestore,a,u?.subjectKey,clock(),{allowEmailEnrollment:!u});
    if(!enrollmentPermit(mode,permit,clock()))fail(403,'not-authorized');
+   if(permit?.publicEnrollment&&(mode!=='production-approved'||permit.approvalReference!==c?.approvalReference))fail(403,'not-authorized');
    const g=googleRef?(await tx.get(googleRef)).data():null;
    const docs=publishedPolicies(c.policy,clock());
    if(u){
@@ -46,7 +47,11 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
     const pending=(await tx.get(firestore.doc(permit.emailEnrollment?'pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase()):'pendingCompanyRegistrations/'+a.uidKey))).data();
     if(!pending||(!permit.emailEnrollment&&(pending.uid!==a.uid||pending.state!=='pendingVerification'))||
      permit.emailEnrollment&&pending.state!=='prepared'||pending.expiresAt<=clock())fail(403,'verification-expired');
-    personal=personalFields(pending,clock());accepted=pending;
+    if(permit.publicEnrollment){
+     if(pending.ageEligible!==true||typeof pending.firstName!=='string'||typeof pending.lastName!=='string')fail(403,'verification-expired');
+     personal={firstName:pending.firstName,lastName:pending.lastName};
+    }else personal=personalFields(pending,clock());
+    accepted=pending;
    }else personal=personalFields(input,clock());
    if(accepted.accepted!==true||accepted.termsVersion!==docs.terms.version||accepted.privacyVersion!==docs.privacy.version)fail(403,'consent-required');
    const subjectKey=a.provider==='google.com'?a.googleKey:a.passwordKey;
@@ -93,9 +98,11 @@ export function createUniversalIdentity({firestore,auth,projectId,enabled=()=>fa
     const binding={firebaseUid:a.uid,lovelySirenId:candidate,state:'active'};
     if(reEnroll)tx.set(googleRef,binding);else tx.create(googleRef,binding);
    }
-   tx.create(firestore.doc('companyPrivateProfiles/'+candidate),personal);
+   tx.create(firestore.doc('companyPrivateProfiles/'+candidate),{firstName:personal.firstName,lastName:personal.lastName});
    tx.create(firestore.doc('policyAcceptances/'+identityHash(a.uid+':'+docs.terms.sha256+':'+docs.privacy.sha256)),{...record.policyAcceptance,lsid:candidate});
    tx.create(firestore.doc('companyAvatarInventory/'+candidate),{owned:{'cartoon-1':{kind:'standard'}}});
+   if(permit?.publicEnrollment&&a.provider==='password')
+    tx.delete(firestore.doc('pendingCustomerRegistrations/'+identityHash(a.email.toLowerCase())));
    if(a.provider==='password'&&!permit.emailEnrollment)tx.update(firestore.doc('pendingCompanyRegistrations/'+a.uidKey),{state:'active',lovelySirenId:candidate,verifiedAt:at});
    return {lovelySirenId:candidate,membership:'basic',created:true};
   });

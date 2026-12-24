@@ -21,28 +21,17 @@ on('google','click',async()=>{
  try{await client.resolve();go('index.html');}
  catch(error){
   if(error.code==='not-authorized'||error.code==='missing-company-account'){
-   go('create.html?google-setup=1');return;
+   say('This Google account does not have a linked LSD website account. Create an LSD account with email and password, or continue using Google in the app.');
+   return;
   }
   throw error;
  }
 });
-if(el('google-details')&&new URLSearchParams(location.search).get('google-setup')==='1')void (async()=>{
- try{
-  const user=await client.restore();
-  if(!user||!user.emailVerified||!user.providerData.some(p=>p.providerId==='google.com'))return;
-  el('google-details').hidden=false;
-  el('google').hidden=true;
-  if(el('password-register'))el('password-register').hidden=true;
-  document.querySelectorAll('.account-or').forEach(node=>node.hidden=true);
-  say('Complete your account details and review the policies to continue.');
- }catch{say('Please sign in with Google again to continue.');}
-})();
-on('google-details','submit',async()=>{await client.enroll(details(values(el('google-details'))));go('index.html');});
 on('password-register','submit',async()=>{
  const f=values(el('password-register'));
  if(f.password!==f.confirmPassword||f.password.length<15||f.password.length>128)throw Error('Invalid password');
  const r=await fetch(config.endpoint+'/registration.prepare.v1',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({email:f.email,invitation:f.invitation,...details(f)}),credentials:'omit',cache:'no-store',redirect:'error'});
+  body:JSON.stringify({email:f.email,...details(f)}),credentials:'omit',cache:'no-store',redirect:'error'});
  if(!r.ok)throw Error('Registration denied');
  const {user}=await createUserWithEmailAndPassword(auth,f.email,f.password);
  await sendEmailVerification(user);el('password-register').reset();go('verify-email.html');

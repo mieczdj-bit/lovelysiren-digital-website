@@ -33,7 +33,7 @@ import {IdentityError} from './identity.js';
 import {serviceAuthCheck} from './service-auth-check.js';
 import {authProviderForEvent} from './auth-blocking-policy.js';
 import {enrollmentMode,enrollmentPermit,adminBootstrapAllowed} from './enrollment-control.js';
-import {validateRuntimeActivation,releaseGateEnabled,permanentAdminReference} from './release-configuration.js';
+import {validateRuntimeActivation,releaseGateEnabled,permanentAdminReference,publicEnrollmentReference} from './release-configuration.js';
 import {userTransport} from './user-transport.js';
 import {createCustomerRegistration} from './customer-registration.js';
 import {controlledSignupAllowed} from './controlled-signup-policy.js';
@@ -67,7 +67,9 @@ const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAut
 const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
 const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled:identityEnabled});
 const context=createAccountContext({firestore,auth,projectId:project,enabled:identityEnabled});
-const registration=createCustomerRegistration({firestore,enabled});
+const registration=createCustomerRegistration({firestore,enabled,
+ publicEnrollment:()=>gateEnabled('COMPANY_PUBLIC_ENROLLMENT_ENABLED'),
+ publicEnrollmentReference:()=>{try{return publicEnrollmentReference(JSON.parse(process.env.COMPANY_RELEASE_CONFIG||''));}catch{return null;}}});
 const providerLinks=createProviderLinking({firestore,auth,projectId:project,context,enabled:identityEnabled});
 const lifecycle=createCompanyLifecycle({firestore,auth,context});
 const authorizeService=createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers});
@@ -206,8 +208,9 @@ export const lovelysirenCompanyBeforeCreate=beforeUserCreated({...options,timeou
    firestore.doc('controlledEnrollmentEmails/'+emailKey),firestore.doc('pendingCustomerRegistrations/'+emailKey));
  }catch{throw new HttpsError('unavailable','Enrollment unavailable.');}
  const mode=enrollmentMode(control.data(),gateEnabled('COMPANY_PUBLIC_ENROLLMENT_ENABLED')),ep=emailPermit.data(),p=pending.data();
+ let publicReference=null;try{publicReference=publicEnrollmentReference(JSON.parse(process.env.COMPANY_RELEASE_CONFIG||''));}catch{}
  if(!controlledSignupAllowed({provider,emailVerified:event.data.emailVerified,mode,subjectPermit:permit.data(),
-  emailPermit:ep,pending:p,adminPermit:adminPermit.data(),playerEnabled:enabled(),adminEnabled:adminEnabled(),now:Date.now()}))
+  emailPermit:ep,pending:p,adminPermit:adminPermit.data(),playerEnabled:enabled(),adminEnabled:adminEnabled(),publicReference,now:Date.now()}))
   throw new HttpsError('permission-denied','Enrollment unavailable.');
 });
 

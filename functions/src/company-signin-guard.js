@@ -11,7 +11,10 @@ export async function companyPasswordSignInAllowed(db,user,now,projectId){
  const mode=enrollmentMode(control.data());if(!mode)return false;
  const u=binding.data(),p=pending.data(),g=upgrade.data();
  if(!u)return p?.state==='prepared'&&validExpiration(p.expiresAt,now)&&
-  ['disposable-test','play-reviewer'].includes(p.purpose)&&mode==='controlled-test';
+  (['disposable-test','play-reviewer'].includes(p.purpose)&&mode==='controlled-test'||
+   p.purpose==='public-enrollment'&&mode==='production-approved'&&p.accepted===true&&
+   p.ageEligible===true&&
+   p.approvalReference===control.data()?.approvalReference&&validExpiration(p.permitExpiresAt,now));
  if(!/^lsid_[0-9a-f-]{36}$/.test(u.lovelySirenId||''))return false;
  const r=(await db.doc('lovelySirenIdentities/'+u.lovelySirenId).get()).data();
  if(r?.state!=='active'||r.firebaseUid!==user.uid||r.subjectKey!==u.subjectKey)return false;

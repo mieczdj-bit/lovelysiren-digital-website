@@ -4,14 +4,16 @@ const personal=(prefix='')=>field('firstName','First name','text','autocomplete=
  field('lastName','Last name','text','autocomplete="family-name" maxlength="80"',prefix+'lastName')+field('birthDate','Date of birth','date','autocomplete="bday"',prefix+'birthDate');
 const message='<p id="form-message" class="account-message" role="status" aria-live="polite"></p>';
 export const pages={
- 'create.html':`<h1>Create Your LovelySiren Account</h1><p>Anyone with a verified Google account can register. No invitation is needed. Account creation is for adults 18 and older and requires your agreement to the current policies.</p>
- <button type="button" class="google-button" id="google">Continue with Google</button>
- <form id="google-details" hidden><h2>Complete your Google account setup</h2>${personal('google-')}${consent}<button class="account-primary">Create Basic account</button></form>
- <p>Already registered? <a href="sign-in.html">Sign in</a></p>${message}`,
- 'sign-in.html':`<h1>Welcome Back</h1><button id="google" class="google-button" type="button">Sign in with Google</button>
- <div class="account-or">OR</div><form id="password-login">${field('email','Email address','email','autocomplete="username"')}
+ 'create.html':`<h1>Create an LSD Account</h1><p>Create your LovelySiren Digital account with an email address and password. Registration is for adults 18 and older and requires email verification and acceptance of the current policies.</p>
+ <form id="password-register">${field('email','Email address','email','autocomplete="email" maxlength="254"')}
+ ${field('password','Password','password','autocomplete="new-password" minlength="15" maxlength="128"')}
+ ${field('confirmPassword','Confirm password','password','autocomplete="new-password" minlength="15" maxlength="128"')}
+ ${personal()}${consent}<button class="account-primary">Create LSD Account</button></form>
+ <p>Already have an LSD account? <a href="sign-in.html">Sign in</a></p>${message}`,
+ 'sign-in.html':`<h1>Sign in to your LSD Account</h1><form id="password-login">${field('email','Email address','email','autocomplete="username"')}
  ${field('password','Password','password','autocomplete="current-password"')}<button class="account-primary">Sign In</button></form>
- <p><a href="forgot-password.html">Forgot password?</a> · <a href="create.html">Create Account</a></p>${message}`,
+ <p><a href="forgot-password.html">Forgot password?</a> · <a href="create.html">Create an LSD Account</a></p>
+ <div class="account-or">OR</div><button id="google" class="google-button" type="button">Continue with Google</button>${message}`,
  'verify-email.html':`<h1>Verify Your Email</h1><p>Open the verification link sent to your email, then return here.</p>
  <form id="verification-details" hidden>${personal()}${consent}<button class="account-primary">Complete account setup</button></form>
  <button id="check" class="account-primary">Check verification</button> <button id="resend">Resend email</button>${message}`,
