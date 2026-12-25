@@ -7,11 +7,11 @@ export const destinations = [
  ['Account Settings','/account/settings.html']
 ];
 export function customerName(profile) {
- for(const name of [profile?.companyUsername,profile?.displayName]){
-  if(typeof name==='string'&&name.length<=40&&name.trim()&&
-   !/^(?:Player_[a-f0-9]+|Siren_[a-f0-9]+|lsid_.*)$/i.test(name))return name;
+ for(const value of [profile?.displayName,profile?.companyUsername]){
+  const name=typeof value==='string'?value.trim():'';
+  if(name&&name.length<=40&&!/^(?:Player_[a-f0-9]+|Siren_[a-f0-9]+|lsid_.*)$/i.test(name))return name;
  }
- return 'LovelySiren member';
+ return null;
 }
 export const technicalName=name=>typeof name==='string'&&/^(?:Player_[a-f0-9]+|Siren_[a-f0-9]+|lsid_.*)$/i.test(name);
 export function avatarPath(id) {
@@ -35,8 +35,9 @@ export function renderNavigation(state,signOut) {
  summary.replaceChildren();list.replaceChildren();
  const link=(label,path)=>{const a=el('a',label);a.href=accountOrigin+path;list.append(a);};
  if(state?.signedIn){
-  summary.setAttribute('aria-label','Account menu for '+state.name);
-  summary.append(avatar(state.avatarId),el('span',state.name),el('span','⌄'));
+  const name=state.name||'My Account';
+  summary.setAttribute('aria-label','Account menu for '+name);
+  summary.append(avatar(state.avatarId),el('span',name),el('span','⌄'));
   for(const [label,path] of destinations)link(label,path);
   const b=el('button','Sign Out');b.type='button';b.className='account-menu-signout';b.onclick=async()=>{b.disabled=true;try{await signOut();details.open=false;}finally{b.disabled=false;}};list.append(b);
  }else{

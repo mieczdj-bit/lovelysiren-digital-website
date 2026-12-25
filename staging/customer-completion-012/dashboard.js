@@ -30,9 +30,10 @@ async function pages(section,signal){
 function failure(node){node.replaceChildren(el('p','This information is temporarily unavailable. Please try again.'));}
 async function render(profile,signal){
  root.replaceChildren();const hero=el('section');hero.className='lsd-hero';
- const intro=el('div');intro.append(el('p','LOVELYSIREN ACCOUNT'),el('h1',current==='home'?customerName(profile):titles[current]));
+ const name=customerName(profile),welcome=name?`Welcome, ${name}!`:'Welcome back!';
+ const intro=el('div');intro.append(el('p','LOVELYSIREN ACCOUNT'),el('h1',current==='home'?welcome:titles[current]));
  intro.firstChild.className='lsd-eyebrow';
- if(current==='home')intro.append(el('p','Welcome to your LovelySiren account.'));
+ if(current==='home')intro.append(el('p',name?'Your LovelySiren account overview.':'Set a display name in Account Settings to personalize your welcome.'));
  hero.append(avatar(profile.selectedAvatarId,'lsd-hero-avatar'),intro);root.append(hero,nav());
  const content=el('section');content.className='lsd-content';root.append(content);
  if(current==='mailbox'){
