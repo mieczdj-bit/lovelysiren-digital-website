@@ -40,6 +40,8 @@ test('store IDs normalize to existing ledger SKUs for replay, refund and restora
  await apply({...p,revision:2,state:'refunded'},'trusted');
  await assert.rejects(apply(p,'trusted'),e=>e.code==='revision-conflict');
  assert.equal((await restore({version:1,lovelySirenId:id,purchaseRef:p.purchaseRef},'trusted')).state,'refunded');
+ const audit = [...data].filter(([key])=>key.startsWith('purchaseRevisionAudit/')).map(([,record])=>[record.revision,record.state,record.previousState]);
+ assert.deepEqual(audit,[[1,'active',null],[2,'refunded','active']]);
 });
 test('commercial restore requires verified ownership and records a single transfer audit', async () => {
  const owner = 'lsid_12345678-1234-1234-1234-123456789abc';

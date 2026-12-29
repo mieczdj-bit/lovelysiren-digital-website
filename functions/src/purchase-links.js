@@ -30,6 +30,7 @@ export function createPurchaseLinks({firestore,authorizeService,enabled=()=>fals
     // Revocations are retained as tombstones to prevent stale replay.
     tx.create(ref,{product:service.product,sku,lovelySirenId:input.lovelySirenId,state:input.state,revision:input.revision,updatedAt:clock()});
    }
+   tx.create(firestore.doc('purchaseRevisionAudit/'+key+'_'+input.revision),{product:service.product,subject:service.subject||null,ledgerKey:key,sku,revision:input.revision,state:input.state,previousState:old?.state||null,at:clock()});
    return {version:1,status:input.state,revision:input.revision};
   });
  };
