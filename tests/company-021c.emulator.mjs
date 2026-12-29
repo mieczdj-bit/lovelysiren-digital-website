@@ -19,20 +19,27 @@ const auth={verifyIdToken:async t=>({...token,firebase:{...token.firebase,sign_i
 try{
  await db.doc('accountControls/basicIdentity').set({enabled:true,mode:'controlled-test',policy});
  await db.doc('basicIdentityTestSubjects/'+hash('google.com:'+subject)).set({enabled:true,expiresAt:now+600000});
- await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'controlled-test',products:{rta:['truckload']}});
+ await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'production-approved',productionApproval:{approved:true,reference:'synthetic-rta-acceptance',expiresAt:now+600000},products:{rta:['rta.base-content','rta.theme-holiday']}});
  const opts={firestore:db,auth,projectId,enabled:()=>true};
  const basic=createGoogleBasicIdentity(opts),membership=createMembershipUpgrade(opts);
- const input={birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
+ const input={firstName:'Local',lastName:'Tester',birthDate:'1990-01-01',accepted:true,termsVersion:'v1',privacyVersion:'v2'};
  const results=await Promise.all(Array.from({length:5},()=>basic(input,'google')));
  const id=results[0].lovelySirenId;assert.equal(new Set(results.map(r=>r.lovelySirenId)).size,1);assert.equal(results.filter(r=>r.created).length,1);
  const links=createPurchaseLinks({firestore:db,enabled:()=>true,authorizeService:async()=>({product:'rta'})});
  const restore=createPurchaseRestore({firestore:db,enabled:()=>true,authorizeService:async()=>({product:'rta'})});
- const purchase={version:1,lovelySirenId:id,purchaseRef:'opaque_purchase_12345',sku:'truckload',revision:1,state:'active'};
+ const purchase={version:1,lovelySirenId:id,purchaseRef:'synthetic_non_Google_non_commercial',sku:'road_trip_arcade_expanded_content',purchaseOptionId:'buy',revision:1,state:'active'};
  await links(purchase,'service');
+ assert.equal((await links(purchase,'service')).revision,1);
  const grant=await membership.prepare({accepted:true,termsVersion:'v1',privacyVersion:'v2'},'google');
  assert.equal((await membership.complete({grant:grant.grant},'password')).lovelySirenId,id);
  assert.equal((await restore({version:1,lovelySirenId:id,purchaseRef:purchase.purchaseRef},'service')).state,'active');
  await links({...purchase,revision:2,state:'refunded'},'service');
  await assert.rejects(links(purchase,'service'),e=>e.code==='revision-conflict');
+ assert.equal((await restore({version:1,lovelySirenId:id,purchaseRef:purchase.purchaseRef},'service')).state,'refunded');
+ const key=hash('rta:'+purchase.purchaseRef);
+ for(const [revision,state] of [[1,'active'],[2,'refunded']]){
+  const entry=(await db.doc('purchaseRevisionAudit/'+key+'_'+revision).get()).data();
+  assert.equal(entry.state,state);assert.equal(entry.sku,'rta.base-content');
+ }
  console.log('PASS: Firestore emulator concurrent enrollment, membership upgrade, purchase restore and refund replay');
 }finally{await db.terminate();await deleteApp(app);}
