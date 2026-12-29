@@ -41,3 +41,38 @@ test('store IDs normalize to existing ledger SKUs for replay, refund and restora
  await assert.rejects(apply(p,'trusted'),e=>e.code==='revision-conflict');
  assert.equal((await restore({version:1,lovelySirenId:id,purchaseRef:p.purchaseRef},'trusted')).state,'refunded');
 });
+test('commercial restore requires verified ownership and records a single transfer audit', async () => {
+ const owner = 'lsid_12345678-1234-1234-1234-123456789abc';
+ const target = 'lsid_22345678-1234-1234-1234-123456789abc';
+ const purchaseRef = 'synthetic_restore_reference';
+ const hash = value => createHash('sha256').update(value).digest('hex');
+ const ownerPath = 'lovelySirenIdentities/' + owner;
+ const ledgerPath = 'verifiedPurchaseLinks/' + hash('rta:' + purchaseRef);
+ const auditPath = 'purchaseRestorationAudit/' + hash('rta:' + purchaseRef + ':' + target);
+ const data = new Map([
+  ['accountControls/purchaseLinks', {enabled:true,mode:'production-approved',
+   productionApproval:{approved:true,reference:'synthetic-commercial',expiresAt:2000},products:{rta:RTA_SKUS}}],
+  [ownerPath, {state:'active',lovelySirenId:owner}],
+  ['lovelySirenIdentities/' + target, {state:'active',lovelySirenId:target}],
+  [ledgerPath, {sku:'rta.base-content',product:'rta',state:'active',revision:1,lovelySirenId:owner}],
+ ]);
+ const snap = path => ({ref:path,data:()=>data.get(path)});
+ const restore = createPurchaseRestore({
+  firestore:{doc:path=>path,runTransaction:fn=>fn({
+   getAll:async (...paths)=>paths.map(snap),get:async path=>snap(path),
+   create:(path,value)=>{assert.equal(data.has(path),false);data.set(path,value);},
+   update:(path,value)=>data.set(path,{...data.get(path),...value}),
+  })},
+  authorizeService:async ()=>({product:'rta'}),enabled:()=>true,clock:()=>1000,
+ });
+ const request = {version:1,lovelySirenId:target,purchaseRef,verifiedRestore:true};
+ await assert.rejects(restore(request,'fixture'),error=>error.code==='ownership-conflict');
+ data.set(ownerPath,{state:'deleted'});
+ await assert.rejects(restore({...request,verifiedRestore:false},'fixture'),error=>error.code==='purchase-not-found');
+ assert.equal(data.has(auditPath),false);
+ const result = {version:1,sku:'rta.base-content',state:'active',revision:2};
+ assert.deepEqual(await restore(request,'fixture'),result);
+ assert.deepEqual(await restore(request,'fixture'),result);
+ assert.deepEqual(data.get(auditPath),{product:'rta',previousId:owner,lovelySirenId:target,revision:2});
+ assert.equal(data.get(ledgerPath).lovelySirenId,target);
+});
