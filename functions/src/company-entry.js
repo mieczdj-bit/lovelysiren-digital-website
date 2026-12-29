@@ -16,6 +16,7 @@ import {createGoogleBasicIdentity} from './google-basic-identity.js';
 import {createMembershipUpgrade} from './membership-upgrade.js';
 import {createPurchaseLinks} from './purchase-links.js';
 import {createPurchaseRestore} from './purchase-restore.js';
+import {createPurchaseRecognition} from './purchase-recognition.js';
 import {createReviewerAccess} from './reviewer-access.js';
 import {createCompanyResolver} from './company-resolver.js';
 import {createAccountContext} from './company-context.js';
@@ -65,6 +66,7 @@ const membership=createMembershipUpgrade({firestore,auth,projectId:project,enabl
 let callers;try{callers=JSON.parse(process.env.IDENTITY_SERVICE_CALLERS||'[]');}catch{callers=[];}
 const purchases=createPurchaseLinks({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
 const restore=createPurchaseRestore({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
+const recognizePurchase=createPurchaseRecognition({firestore,authorizeService:createServiceAuthorizer({audience:process.env.IDENTITY_SERVICE_AUDIENCE,callers}),enabled:()=>gateEnabled('PURCHASE_LINKS_ENABLED')});
 const resolve=createCompanyResolver({firestore,auth,projectId:project,enabled:identityEnabled});
 const context=createAccountContext({firestore,auth,projectId:project,enabled:identityEnabled});
 const registration=createCustomerRegistration({firestore,enabled,
@@ -137,9 +139,9 @@ export const lovelysirenCompanyIdentityApi=onRequest(options,async(req,res)=>{
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
    return res.json(await reviewerAccess(req.body,req.get('Authorization')));
   }
-  if(['purchase.apply.v1','purchase.restore.v1'].includes(path)){
+  if(['purchase.apply.v1','purchase.restore.v1','purchase.recognize.v1'].includes(path)){
    if(req.method!=='POST'||req.get('Origin')||!req.is('application/json')||req.rawBody?.length>4096)throw new AccountError(403,'not-authorized');
-   return res.json(await (path==='purchase.apply.v1'?purchases:restore)(req.body,req.get('Authorization')));
+   return res.json(await (({'purchase.apply.v1':purchases,'purchase.restore.v1':restore,'purchase.recognize.v1':recognizePurchase})[path])(req.body,req.get('Authorization')));
   }
   if(!identityEnabled()&&!enabled())throw new AccountError(503,'not-ready');
   let origins;try{origins=JSON.parse(process.env.BASIC_IDENTITY_ORIGINS||'[]');}catch{origins=[];}
