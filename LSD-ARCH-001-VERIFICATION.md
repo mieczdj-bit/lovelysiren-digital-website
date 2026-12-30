@@ -27,3 +27,31 @@ The captured Settings HTML and exact candidate handler passed Chromium POST and 
 3. API uses the source-only generateUploadUrl, PUT, and PATCH with updateMask=buildConfig.source sequence used in that same script. Submit api-candidate.zip. Verify the full environment map and runtime identity against api-baseline.json. Roll back with the same source-only operation and api-baseline.zip, after a revision drift check.
 4. From a clean checkout of current main, run git apply --check on music-wheel.patch, then git apply, review the one-file diff, commit and push only after public website approval. Roll back with git revert of that commit.
 5. Verify Settings with an authorized Android session and verify the linked game refresh. Keep recognition separate from independent RTA commerce.
+
+## ARCH-001 operator runbook
+
+Run from the website repository with Node 22. Verify the current checkpoint is the reviewed branch head before operating.
+
+```powershell
+$env:LSD_ARCH_PRIVATE_DIR = "$env:USERPROFILE\.codex\private-releases\lsd-arch-001"
+node scripts/verify-arch-001-release.mjs --dry-run
+if ($LASTEXITCODE) { throw 'ARCH-001 preflight failed' }
+```
+
+The preflight is read-only. It pins six artifact SHA-256 values, current remote main, the exact live Settings HTML and bundle, Hosting version, and complete API runtime and build configuration. It passed twice. Apply mode and a missing-artifact run were rejected. An already-applied public patch also passed the reverse applicability check. A failed preflight invalidates the candidate until the baseline is reviewed again.
+
+### Account Hosting
+
+After approval and a passing preflight, use Firebase Hosting API v1beta1 for sites/lovelysiren-account. Clone version 32505bbd1a60d77d with finalize=false. Require the clone's configuration and complete file inventory to match the baseline. In the clone populate only /account/controlled.js using the SHA-256 of its gzipped content, upload any required hash and finalize. Compare inventories again and require exactly that one changed path. Recheck the currently published baseline version before creating the release for the finalized clone. Record the new version ID and compare the served file with the reviewed artifact. If a check fails before release, stop. If a post-release check fails, confirm that the failing version still serves and create a release targeting 32505bbd1a60d77d.
+
+### Company API
+
+After separate approval and a passing preflight, generate a GEN_2 upload URL for projects/lovelysirendigital-4efeb/locations/us-central1/functions, PUT api-candidate.zip as application/zip, and PATCH lovelysirenCompanyIdentityApi with updateMask=buildConfig.source and the returned storageSource. Wait for operation success. Confirm all service configuration fields except generated revision metadata remain equal, plus the entry point and runtime. Confirm anonymous denial and the current closed purchase gate. Record the new revision. If verification fails, confirm that revision still serves and repeat the source-only upload and patch using api-baseline.zip. Preserve the same environment and IAM throughout.
+
+### Public page and managed verification
+
+For public copy, on an approved clean checkout of remote main run git apply --check against music-wheel.patch before applying it. Confirm only the Music Wheel allowance changed. Rollback is a revert of that copy commit.
+
+Only the default database was visible in the company production project. No isolated managed staging database was verified or used. The staging prerequisite is an existing approved isolated managed Firestore database with the same indexing settings, a test-only company API environment, and disposable records for linked, unlinked, active and revoked cases. Run the exact equality-only recognition query there and verify it returns the expected scoped results without an index error. Do not seed the production database. The emulator run is the current evidence.
+
+After Hosting approval, use the existing authorized adult tester on Android. Open account.lovelysirendigital.com/account/settings.html, save an approved display name, reload, and refresh the linked RTA profile. Report the timestamp, status and redacted result. Actual Play checkout, restoration and refund verification remain RTA's independent acceptance path.
