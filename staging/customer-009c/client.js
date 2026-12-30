@@ -1,3 +1,4 @@
+import {saveSettingsDisplayName} from './settings-display-name.js';
 import {createUniversalClient} from '../company-009-client.js';
 import {renderAvatarGallery} from './avatar-gallery.js';
 import {DELETION_STORAGE_KEY,validDeletionOperation,finishDeletion} from './deletion-flow.js';
@@ -49,7 +50,7 @@ on('verification-details','submit',async()=>{await client.enroll(details(values(
 on('resend','click',async()=>{if(!auth.currentUser)throw Error();await sendEmailVerification(auth.currentUser);say('Verification email requested.');});
 on('reset','submit',async()=>{await client.resetPassword(values(el('reset')).email);say('If the account exists, a reset email was requested.');});
 on('logout','click',async()=>{await client.signOut();go('sign-in.html');});
-on('display','submit',async()=>{await client.updateProfile(values(el('display')).displayName);say('Profile saved.');});
+on('display','submit',()=>saveSettingsDisplayName({client,form:el('display'),status:el('form-message')}));
 on('upgrade','submit',async()=>{
  const f=values(el('upgrade')),p=await client.prepareMembership({accepted:f.accepted==='on',...client.policyVersions});
  if(p.grant){await client.linkPassword(f.upgradeEmail,f.upgradePassword);await client.completePasswordUpgrade(p.grant,f.upgradeEmail,f.upgradePassword);}

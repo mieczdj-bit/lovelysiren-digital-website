@@ -1,3 +1,5 @@
+import {createPurchaseRecognition} from '../functions/src/purchase-recognition.js';
+import {createPurchaseLinks} from '../functions/src/purchase-links.js';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createHash,randomUUID} from 'node:crypto';
@@ -37,14 +39,24 @@ try{
  await features.claimStandard({avatarId:'cartoon-2'},'user1');await features.selectAvatar({avatarId:'cartoon-2'},'user1');
  await Promise.all(Array.from({length:3},()=>assert.rejects(features.redeemAvatar({avatarId:'test-premium',requestId:'redeem1'},'user1'),e=>e.code==='redemption-disabled')));
  assert.equal((await db.doc('companyRewards/'+one.lovelySirenId).get()).data().available,visits.find(x=>!x.duplicate).points??15);
- await assert.rejects(features.selectAvatar({avatarId:'test-premium'},'user2'),e=>e.code==='avatar-not-owned');
+ await assert.rejects(features.selectAvatar({avatarId:'road-1'},'user2'),e=>e.code==='avatar-unavailable');
  const challenge=await links.challenge({product:'rta'},'user1');await links.complete({challenge:challenge.challenge,productUid:'rta-user1'},'trusted');
  const other=await links.challenge({product:'rta'},'user2');await assert.rejects(links.complete({challenge:other.challenge,productUid:'rta-user1'},'trusted'),e=>e.code==='ownership-conflict');
+ await db.doc('accountControls/purchaseLinks').set({enabled:true,mode:'controlled-test',products:{rta:['rta.base-content']}});
+ const recognize=createPurchaseRecognition({firestore:db,authorizeService,enabled:()=>true});
+ const apply=createPurchaseLinks({firestore:db,authorizeService,enabled:()=>true});
+ const purchase={version:1,lovelySirenId:one.lovelySirenId,purchaseRef:'synthetic_emulator_reference',sku:'rta.base-content',revision:1,state:'active'};
+ const recognition={version:1,productUid:'rta-user1'};
+ await apply(purchase,'trusted');
+ assert.deepEqual((await recognize(recognition,'trusted')).ownership,[{sku:'rta.base-content',state:'active'}]);
+ assert.equal((await recognize({...recognition,productUid:'rta-user2'},'trusted')).state,'unlinked');
+ await apply({...purchase,revision:2,state:'revoked'},'trusted');
+ assert.deepEqual((await recognize(recognition,'trusted')).ownership,[]);
  const event={lovelySirenId:one.lovelySirenId,eventId:'offline-1',gameId:'hunt',kind:'stat',stat:'boards',value:3};
  const synced=await Promise.all(Array.from({length:4},()=>features.ingest(event,'trusted')));assert.equal(synced.filter(x=>!x.duplicate).length,1);
  await assert.rejects(features.ingest({...event,value:4},'trusted'),e=>e.code==='event-conflict');
  await features.ingest({...event,eventId:'award1',kind:'achievement',achievementId:'first-hunt',stat:undefined,value:undefined},'trusted');
- await lifecycle.profile({displayName:'Test Player'},'user1');assert.equal((await lifecycle.readProfile({},'user2')).lovelySirenId,two.lovelySirenId);
+ await lifecycle.profile({displayName:'Test Player'},'user1');assert.equal((await features.profile('user1')).displayName,'Test Player');assert.equal((await lifecycle.readProfile({},'user2')).lovelySirenId,two.lovelySirenId);
  const control=await db.doc('accountControls/basicIdentity').get();await db.doc('accountControls/basicIdentity').update({policy:{...policy,privacyVersion:'v3',documents:{...policy.documents,privacy:{...policy.documents.privacy,version:'v3',sha256:'c'.repeat(64)}}}});
  await assert.rejects(lifecycle.readProfile({},'user1'),e=>e.code==='consent-required');
  await lifecycle.acceptPolicies({accepted:true,termsVersion:'v1',privacyVersion:'v3'},'user1');
@@ -57,5 +69,8 @@ try{
  assert.equal((await db.doc('companyRewards/'+one.lovelySirenId).get()).exists,false);
  assert.equal((await db.doc('lovelySirenIdentities/'+one.lovelySirenId).get()).data().state,'deleted');
  assert.equal((await db.doc('lovelySirenIdentities/'+two.lovelySirenId).get()).data().state,'active');
+ assert.equal((await recognize(recognition,'trusted')).state,'unlinked');
+ assert.equal((await db.doc('verifiedPurchaseLinks/'+hash('rta:'+purchase.purchaseRef)).get()).data().state,'revoked');
+ assert.deepEqual([...deleted],['user1']);
  console.log('PASS: Firestore isolation, concurrency, offline deduplication, rewards, avatars, policy, linking and fenced deletion');
 }finally{await db.terminate();await deleteApp(app);}
