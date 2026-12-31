@@ -1,12 +1,32 @@
 import {watchAccount,auth} from './auth.js';
 import {avatar,destinations,el,technicalName} from './shared.js';
+import {renderAvatarGallery} from '../customer-009c/avatar-gallery.js';
+import {request,notifyProfileChanged} from './auth.js';
 import {installDeletion} from './deletion.js';
 watchAccount(value=>{
  if(document.body.dataset.accountPage==='settings')installDeletion(value);
  const host=document.querySelector('#settings-avatar');
  if(host){host.replaceChildren();if(value?.state)host.append(avatar(value.state.avatarId,'lsd-hero-avatar'));}
  const card=document.querySelector('.lsd-settings .account-card'),gate=document.querySelector('#settings-gate');
- if(card&&gate){card.hidden=!value?.state;gate.hidden=!!value?.state;}
+ if(card&&gate){
+  const ready=!!value?.state&&!!value?.profile;
+  card.hidden=!ready;gate.hidden=ready;
+  const status=document.querySelector('#form-message');
+  if(status)status.textContent='';
+  if(!ready){
+   const text=gate.querySelector('p');
+   if(text)text.textContent=value?.error?'Your account settings could not be loaded. Try again.':'Sign in to manage your account.';
+   return;
+  }
+  const profile=value.profile,form=document.querySelector('#display');
+  if(form)form.elements.namedItem('displayName').value=profile.displayName||'';
+  const upgrade=document.querySelector('#upgrade');
+  if(upgrade)upgrade.hidden=profile.membership==='full';
+  const root=document.querySelector('#avatar'),grid=document.querySelector('#avatar-options'),avatarStatus=document.querySelector('#avatar-status');
+  if(root&&grid&&avatarStatus)renderAvatarGallery({root,grid,status:avatarStatus,
+   avatars:profile.avatars||[],selected:profile.selectedAvatarId,
+   save:async selectedAvatarId=>{await request('profile.update.v1',{selectedAvatarId},value.signal);notifyProfileChanged();}});
+ }
 });
 if(document.body.dataset.accountPage==='settings'){
  const nav=el('nav');nav.className='lsd-account-nav';nav.setAttribute('aria-label','Account features');

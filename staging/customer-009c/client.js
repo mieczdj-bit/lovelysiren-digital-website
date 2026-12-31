@@ -98,7 +98,7 @@ if(el('identity'))void (async()=>{
   el('display-name').textContent=p.displayName;el('profile').hidden=false;
  }catch{el('identity').textContent='Sign in to view your account.';}
 })();
-if(el('display'))void (async()=>{try{await client.restore();const p=await client.readProfile();el('display').elements.displayName.value=p.displayName;
+if(el('display')&&!el('settings-gate'))void (async()=>{try{await client.restore();const p=await client.readProfile();el('display').elements.displayName.value=p.displayName;
  renderAvatarGallery({root:el('avatar'),grid:el('avatar-options'),status:el('avatar-status'),avatars:p.avatars||[],selected:p.selectedAvatarId,save:id=>client.updateAvatar(id)});
  el('upgrade').hidden=p.membership==='full';
  if(p.deletionAllowed===true){

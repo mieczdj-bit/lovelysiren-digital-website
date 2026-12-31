@@ -55,3 +55,11 @@ For public copy, on an approved clean checkout of remote main run git apply --ch
 Only the default database was visible in the company production project. No isolated managed staging database was verified or used. The staging prerequisite is an existing approved isolated managed Firestore database with the same indexing settings, a test-only company API environment, and disposable records for linked, unlinked, active and revoked cases. Run the exact equality-only recognition query there and verify it returns the expected scoped results without an index error. Do not seed the production database. The emulator run is the current evidence.
 
 After Hosting approval, use the existing authorized adult tester on Android. Open account.lovelysirendigital.com/account/settings.html, save an approved display name, reload, and refresh the linked RTA profile. Report the timestamp, status and redacted result. Actual Play checkout, restoration and refund verification remain RTA's independent acceptance path.
+
+## Settings state reconciliation follow-up
+
+Observed production overlay architecture has independent reads in controlled.js and customer-nav.js. The navigation reader can expose the Settings card while the legacy reader reports failure as sign-in required. Existing unpublished Save handling alone does not resolve this conflict.
+
+The revised controlled source skips the legacy Settings initializer when the modern settings-gate is present. The completion navigation module initializes the form and avatar gallery from its verified profile, clears the stale error, and hides the card on missing/failed profile. Profile-request failure receives a load-error message. Server account eligibility, consent and authorization are unchanged.
+
+Chromium fixtures passed signed-out/pending, absent/incomplete profile, failed profile, basic/full membership and failed-refresh states. The actual legacy Settings form Save/reload fixture also passed. Auth, API, deletion UI and session notifications were simulated in these browser tests. The production Android exception and a real linked-game refresh remain unverified. Earlier prepared bundle checksums do not include this follow-up and must be regenerated before deployment approval. Current production was only read; David's session was not used.
