@@ -87,3 +87,18 @@ Combined Chromium verification uses the captured live Settings/sign-in/create HT
 Password sign-in no longer routes every resolution failure to email verification: only verification-required routes there. Policy and identity conflicts retain their distinct guidance. No recovery reassignment was introduced. Google-only and missing/password-rejected identities share guidance to check credentials, use Google when originally used, or reset a password. This is a static Hosting correction; no backend change or account-data cleanup is required to ship the messages and Settings state fix.
 
 After separate approval, clone current pinned Hosting baseline and upload exactly /account/controlled.js and /account/customer-nav.js with these two files. Require exactly those two inventory changes and all routing/configuration preserved. Retain the captured old files and version for rollback. The API recognition candidate remains a separately approved additive backend release with its existing gates. The public Music Wheel patch remains separately reviewable. Current live user identity/profile errors require a fresh user-driven attempt after static release, recording only timestamp and safe error category. The original screenshot does not identify either disputed RTA SQL principal and provides no account-ownership attribution.
+
+## Approved static publication
+
+David authorized the two-file static release through Lyra at 07:42 ET. Read-only pinned preflight passed at source commit 167cece13091682fd6443dbb6f18aafb8295b728 before publication. The ARCH-specific runner cloned prior Hosting version 32505bbd1a60d77d and verified the entire inventory and configuration before overlaying exactly /account/controlled.js and /account/customer-nav.js. Finalized candidate inventory matched baseline plus those two hashes. Serving baseline was rechecked immediately before release.
+
+New live Hosting version is d35bda100ad1f89f. Both served file hashes match the approved session candidates. Hosting configuration and all other file hashes match the baseline. Read-only company API check still reports revision 00026-lip with purchase and reviewer gates false.
+
+Fresh signed-out Chromium contexts passed at 375px and 1440px for live Settings, sign-in and create pages. Settings hides editing controls, displays its gate, exposes all seven navigation destinations, and has no stale error. Sign-in form and Google option render; signup consent remains required. All pages returned 200, with no horizontal overflow or JavaScript runtime errors. The browser smoke did not authenticate or submit account data. David's real Android login, Save/reload and linked RTA refresh remain user acceptance.
+
+Rollback archive metadata, prior/full file inventory and release records are in the private artifact directory. If post-release verification fails while d35bda100ad1f89f still serves, run:
+```powershell
+$env:LSD_ARCH_PRIVATE_DIR = "$env:USERPROFILE\.codex\private-releases\lsd-arch-001"
+node scripts/deploy-arch-001-static.mjs --rollback
+```
+The rollback runner refuses if another version has since been published. It restores Hosting version 32505bbd1a60d77d. No rollback was needed after successful live verification. No backend, account, payment, gate, public Pages, RTA or cleanup operation occurred.
