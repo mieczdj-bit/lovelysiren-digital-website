@@ -100,6 +100,8 @@ const session=watchAccount(value=>{
  root.replaceChildren();
  if(value?.state){void render(value.profile,value.signal);return;}
  const box=el('section');box.className='lsd-content';
- box.append(el('h1','My Account'),el('p',value?.error?'Account information is temporarily unavailable.':'Sign in to view your account.'),
-  link('Sign In','/account/sign-in.html','lsd-action'));root.append(box);
+ box.append(el('h1','My Account'),el('p',value?.error?'Account information is temporarily unavailable.':value?.phase==='loading'?'Loading your account…':'Sign in to view your account.'));
+ if(value?.error){const retry=el('button','Try again');retry.type='button';retry.onclick=()=>void session.reload();box.append(retry);}
+ else if(value?.phase!=='loading')box.append(link('Sign In','/account/sign-in.html','lsd-action'));
+ root.append(box);
 });

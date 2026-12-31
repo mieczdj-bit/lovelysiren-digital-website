@@ -8,7 +8,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const r=await fetch('https://account.lovelysirendigital.com/account/'+name+'.html');
   assert.equal(r.status,200);html[name]=await r.text();
  }
- let control=read('controlled.session-candidate.js'),nav=read('customer-nav.session-candidate.js');
+ let control=read(process.env.LSD_PROFILE_CANDIDATE?'controlled.profile-candidate.js':'controlled.session-candidate.js'),nav=read(process.env.LSD_PROFILE_CANDIDATE?'customer-nav.profile-candidate.js':'customer-nav.session-candidate.js');
  const seam='var client = createUniversalClient(config);';assert.equal(control.split(seam).length,2);
  control=control.replace(seam,`var client=Object.assign(createUniversalClient(config),{
  restore:async()=>{},readProfile:async()=>window.fixtureProfile(),
@@ -29,7 +29,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  try{
  const page=await browser.newPage({viewport:{width:375,height:812}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>{window.fixtureProfile=()=>({displayName:localStorage.getItem('displayName')||'Original Member',membership:'full',avatars:[],selectedAvatarId:'cartoon-1'});});
+ await page.addInitScript(()=>{window.fixtureProfile=()=>({displayName:localStorage.getItem('displayName')||'Original Member',membership:localStorage.getItem('membership')||'full',companyUsername:'SavedCompanyName',signIn:{email:'own-account@example.test',emailVerified:true,methods:localStorage.getItem('membership')==='basic'?['google.com']:['google.com','password'],currentMethod:'google.com'},linkedProducts:[{productId:'road-trip-arcade',name:'Road Trip Arcade'}],lovelySirenId:'private-fixture-id',avatars:[],selectedAvatarId:'cartoon-1'});});
  await page.route('https://account.lovelysirendigital.com/**',async r=>{
   const p=new URL(r.request().url()).pathname;
   for(const [name,body] of Object.entries(html))if(p==='/account/'+name+'.html')return r.fulfill({contentType:'text/html',body});
@@ -53,8 +53,21 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.getByText('Display name saved.').waitFor();
  await page.reload();await page.waitForFunction(()=>document.querySelector('#displayName').value==='Updated Member');
  assert.equal(await page.locator('#form-message').textContent(),'');
+ if(process.env.LSD_PROFILE_CANDIDATE){
+  const profile=page.locator('#saved-account-profile');
+  for(const value of ['SavedCompanyName','Updated Member','own-account@example.test','Verified','Full','Google','Road Trip Arcade'])assert.ok((await profile.textContent()).includes(value));
+  assert.equal((await profile.textContent()).includes('private-fixture-id'),false);
+  await page.evaluate(()=>{localStorage.setItem('membership','basic');window.emitSettings('member');});
+  assert.ok((await profile.textContent()).includes('Basic'));
+  assert.equal((await profile.textContent()).includes('Email and password'),false);
+  assert.equal(await page.locator('#settings-avatar').count(),0);
+  assert.equal(await page.locator('.account-card #avatar').count(),0);
+  assert.equal(await page.locator('.account-card a[href="/account/?view=avatars"]').count(),0);
+ }
+
  for(const mode of ['signed-out','pending','failed']){
   await page.evaluate(m=>window.emitSettings(m),mode);assert.equal(await page.locator('.account-card').isVisible(),false);
+  if(process.env.LSD_PROFILE_CANDIDATE)assert.equal(await page.locator('#saved-account-profile').count(),0);
  }
  await page.evaluate(()=>window.emitSettings('member'));
  assert.equal(await page.locator('.account-card').isVisible(),true);

@@ -19,17 +19,21 @@ export async function request(route,body={},signal) {
 }
 export function watchAccount(onChange=()=>{}) {
  let generation=0,controller,lastCheck=0;
- const clear=()=>{generation++;controller?.abort();controller=new AbortController();renderNavigation(null,logout);onChange(null);return generation;};
- const logout=async()=>{clear();await signOut(auth);};
+ const clear=(phase='loading')=>{generation++;controller?.abort();controller=new AbortController();
+  renderNavigation(null,logout);
+  const summary=document.querySelector('.header-controls .account summary'),list=document.querySelector('.header-controls .account .account-list');
+  if(phase!=='signed-out'&&summary&&list){summary.textContent=phase==='loading'?'Loading account…':'Account unavailable';summary.setAttribute('aria-label',summary.textContent);list.replaceChildren();}
+  onChange({phase});return generation;};
+ const logout=async()=>{clear('signed-out');await signOut(auth);};
  const load=async user=>{
-  const current=clear();
+  const current=clear(user?'loading':'signed-out');
   if(!user)return;
   try{
    const profile=await request('profile.read.v1',{},controller.signal);
    if(current!==generation||auth.currentUser?.uid!==user.uid)return;
    const state={signedIn:true,name:customerName(profile),avatarId:profile.selectedAvatarId};
    renderNavigation(state,logout);onChange({state,profile,signal:controller.signal});
-  }catch{if(current===generation)onChange({error:true});}
+  }catch{if(current===generation){clear('error');onChange({error:true,phase:'error'});}}
  };
  const refresh=async()=>{
   const user=auth.currentUser;
@@ -39,14 +43,14 @@ export function watchAccount(onChange=()=>{}) {
   catch(error){
    if(auth.currentUser?.uid!==user.uid)return;
    if(['auth/user-token-expired','auth/invalid-user-token','auth/user-disabled'].includes(error?.code)){
-    clear();await signOut(auth);
-   }else{clear();onChange({error:true});}
+    clear('signed-out');await signOut(auth);
+   }else{clear('error');onChange({error:true,phase:'error'});}
   }
  };
  onIdTokenChanged(auth,user=>{void load(user);});
  const reload=()=>load(auth.currentUser);
  if(changes)changes.addEventListener('message',event=>{if(event.data?.type==='changed')void reload();});
- window.addEventListener('pagehide',clear);
+ window.addEventListener('pagehide',()=>clear('loading'));
  window.addEventListener('pageshow',event=>{if(event.persisted){lastCheck=0;void refresh();}});
  window.addEventListener('focus',()=>{void refresh();});
  return {logout,clear,refresh,reload};

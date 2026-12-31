@@ -1,3 +1,4 @@
+import {PRODUCTS} from './admin-products.js';
 import {assertEcosystemAccess,companyUsername} from './ecosystem-access.js';
 import {moderatedDisplayName} from './display-name.js';
 import {createHash,randomBytes} from 'node:crypto';
@@ -43,8 +44,23 @@ export function createCompanyLifecycle({firestore,auth,context,clock=Date.now}){
    assertEcosystemAccess(r,'profile');
    const avatars=(r.restrictions?.blockedScopes||[]).includes('avatars')?[]:await customerAvatarCatalog(tx,firestore,r.lovelySirenId);
    const protection=await deletionProtected(tx,a,r,protectedPlayer);
+   const index=(await tx.get(firestore.doc('companyProductIndex/'+r.lovelySirenId))).data()||{};
+   const linkedProducts=[];
+   for(const product of PRODUCTS.filter(p=>p.active)){
+    const productKey=index[product.serviceId];
+    if(typeof productKey!=='string'||!/^[a-f0-9]{64}$/.test(productKey))continue;
+    const [forward,reverse]=await tx.getAll(
+     firestore.doc('productIdentityLinks/'+productKey),
+     firestore.doc('companyProductOwners/'+hash(product.serviceId+':'+r.lovelySirenId)));
+    if(forward.data()?.lsid===r.lovelySirenId&&forward.data()?.product===product.serviceId&&
+       reverse.data()?.lsid===r.lovelySirenId&&reverse.data()?.productKey===productKey)
+     linkedProducts.push({productId:product.id,name:product.name});
+   }
+   const email=typeof a.user?.email==='string'?a.user.email:null;
+   const signInMethods=[...new Set((a.user?.providerData||[]).map(p=>p.providerId).filter(p=>['google.com','password'].includes(p)))];
+   const signIn={email,emailVerified:email!==null&&a.user?.emailVerified===true,methods:signInMethods,currentMethod:a.provider||null};
    const selected=r.selectedAvatarId||'cartoon-1';
-   return {lovelySirenId:r.lovelySirenId,membership:r.membership,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:avatars.some(a=>a.id===selected)?selected:null,avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protection};});},
+   return {lovelySirenId:r.lovelySirenId,membership:r.membership,signIn,linkedProducts,companyUsername:companyUsername(r),displayName:r.displayName||companyUsername(r),selectedAvatarId:avatars.some(a=>a.id===selected)?selected:null,avatarIds:avatars.map(a=>a.id),avatars,deletionAllowed:!protection};});},
   async acceptPolicies(input,token){
    fields(input,['accepted','termsVersion','privacyVersion']);const a=await authenticate(token);recent(a);
    return firestore.runTransaction(async tx=>{

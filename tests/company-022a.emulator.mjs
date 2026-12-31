@@ -52,6 +52,16 @@ try{
  assert.equal((await recognize({...recognition,productUid:'rta-user2'},'trusted')).state,'unlinked');
  await apply({...purchase,revision:2,state:'revoked'},'trusted');
  assert.deepEqual((await recognize(recognition,'trusted')).ownership,[]);
+ const ownProfile=await lifecycle.readProfile({},'user1');
+ assert.equal(ownProfile.signIn.email,users.user1.email);
+ assert.equal(ownProfile.signIn.emailVerified,true);
+ assert.deepEqual(ownProfile.signIn.methods,['google.com']);
+ assert.equal(ownProfile.signIn.currentMethod,'google.com');
+ assert.deepEqual(ownProfile.linkedProducts,[{productId:'road-trip-arcade',name:'Road Trip Arcade'}]);
+ const otherProfile=await lifecycle.readProfile({},'user2');
+ assert.equal(otherProfile.signIn.email,users.user2.email);
+ assert.deepEqual(otherProfile.linkedProducts,[]);
+ await assert.rejects(lifecycle.readProfile({lovelySirenId:one.lovelySirenId},'user2'),e=>e.code==='invalid-input');
  const event={lovelySirenId:one.lovelySirenId,eventId:'offline-1',gameId:'hunt',kind:'stat',stat:'boards',value:3};
  const synced=await Promise.all(Array.from({length:4},()=>features.ingest(event,'trusted')));assert.equal(synced.filter(x=>!x.duplicate).length,1);
  await assert.rejects(features.ingest({...event,value:4},'trusted'),e=>e.code==='event-conflict');

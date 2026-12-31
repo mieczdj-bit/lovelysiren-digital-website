@@ -1,31 +1,36 @@
+import {renderSettingsIdentity} from './settings-identity.js';
 import {watchAccount,auth} from './auth.js';
 import {avatar,destinations,el,technicalName} from './shared.js';
-import {renderAvatarGallery} from '../customer-009c/avatar-gallery.js';
-import {request,notifyProfileChanged} from './auth.js';
 import {installDeletion} from './deletion.js';
 watchAccount(value=>{
  if(document.body.dataset.accountPage==='settings')installDeletion(value);
- const host=document.querySelector('#settings-avatar');
- if(host){host.replaceChildren();if(value?.state)host.append(avatar(value.state.avatarId,'lsd-hero-avatar'));}
+ document.querySelector('#settings-avatar')?.remove();
  const card=document.querySelector('.lsd-settings .account-card'),gate=document.querySelector('#settings-gate');
  if(card&&gate){
+  const avatarForm=card.querySelector('#avatar');
+  if(avatarForm){const parent=avatarForm.parentElement;if(parent?.hidden&&parent.childElementCount===1)parent.remove();else avatarForm.remove();}
+  for(const link of card.querySelectorAll('a[href="/account/?view=avatars"]'))link.parentElement?.remove();
+
   const ready=!!value?.state&&!!value?.profile;
   card.hidden=!ready;gate.hidden=ready;
   const status=document.querySelector('#form-message');
   if(status)status.textContent='';
   if(!ready){
+   card.querySelector('#saved-account-profile')?.remove();
+   const previousName=card.querySelector('#displayName');if(previousName)previousName.value='';
    const text=gate.querySelector('p');
-   if(text)text.textContent=value?.error?'Your account settings could not be loaded. Try again.':'Sign in to manage your account.';
+   if(text)text.textContent=value?.error?'Your account settings could not be loaded. Try again.':value?.phase==='loading'?'Loading your account settings…':'Sign in to manage your account.';
+   const signIn=gate.querySelector('a');if(signIn)signIn.hidden=value?.phase==='loading'||!!value?.error;
+   gate.querySelector('[data-settings-retry]')?.remove();
+   if(value?.error){const retry=document.createElement('button');retry.type='button';retry.dataset.settingsRetry='true';retry.textContent='Try again';retry.onclick=()=>location.reload();gate.append(retry);}
    return;
   }
-  const profile=value.profile,form=document.querySelector('#display');
+  const profile=value.profile;renderSettingsIdentity(card,profile);
+  const form=document.querySelector('#display');
   if(form)form.elements.namedItem('displayName').value=profile.displayName||'';
   const upgrade=document.querySelector('#upgrade');
   if(upgrade)upgrade.hidden=profile.membership==='full';
-  const root=document.querySelector('#avatar'),grid=document.querySelector('#avatar-options'),avatarStatus=document.querySelector('#avatar-status');
-  if(root&&grid&&avatarStatus)renderAvatarGallery({root,grid,status:avatarStatus,
-   avatars:profile.avatars||[],selected:profile.selectedAvatarId,
-   save:async selectedAvatarId=>{await request('profile.update.v1',{selectedAvatarId},value.signal);notifyProfileChanged();}});
+
  }
 });
 if(document.body.dataset.accountPage==='settings'){
