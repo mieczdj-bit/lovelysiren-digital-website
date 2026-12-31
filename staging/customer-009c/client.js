@@ -1,3 +1,4 @@
+import {accountErrorMessage} from './account-errors.js';
 import {saveSettingsDisplayName} from './settings-display-name.js';
 import {createUniversalClient} from '../company-009-client.js';
 import {renderAvatarGallery} from './avatar-gallery.js';
@@ -10,8 +11,7 @@ const el=id=>document.getElementById(id),say=s=>{if(el('form-message'))el('form-
 const go=page=>location.assign(page),values=form=>Object.fromEntries(new FormData(form));
 const details=f=>({firstName:f.firstName,lastName:f.lastName,birthDate:f.birthDate,accepted:f.accepted==='on',...client.policyVersions});
 const run=fn=>async e=>{e?.preventDefault();try{say('');await fn(e);}catch(error){
- say(error.code==='auth/email-already-in-use'?'An account already uses this email. Sign in or use password recovery.':
-  'Unable to continue. Check your account details, eligibility and policy acceptance.');}};
+ say(accountErrorMessage(error));}};
 const on=(id,event,fn)=>{if(el(id))el(id).addEventListener(event,run(fn));};
 async function google(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}
 async function destination(){
