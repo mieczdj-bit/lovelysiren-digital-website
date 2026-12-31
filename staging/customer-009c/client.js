@@ -15,7 +15,10 @@ const run=fn=>async e=>{e?.preventDefault();try{say('');await fn(e);}catch(error
 const on=(id,event,fn)=>{if(el(id))el(id).addEventListener(event,run(fn));};
 async function google(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}
 async function destination(){
- try{await client.resolve();go('index.html');}catch{go('verify-email.html');}
+ try{await client.resolve();go('index.html');}catch(error){
+  if(error.code==='verification-required'){go('verify-email.html');return;}
+  throw error;
+ }
 }
 on('google','click',async()=>{
  await google();

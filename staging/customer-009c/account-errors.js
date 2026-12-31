@@ -1,5 +1,10 @@
 export function accountErrorMessage(error) {
  const messages = {
+  'auth/invalid-credential':'Sign-in could not be verified. Check your email and password, use Continue with Google if that is how you registered, or reset your password.',
+  'auth/wrong-password':'Sign-in could not be verified. Check your email and password, use Continue with Google if that is how you registered, or reset your password.',
+  'auth/user-not-found':'Sign-in could not be verified. Check your email and password, use Continue with Google if that is how you registered, or reset your password.',
+  'auth/invalid-email':'Enter a valid email address.',
+  'auth/too-many-requests':'Too many attempts. Wait a while before trying again.',
   'auth/popup-blocked':'Allow the Google sign-in popup, then try again.',
   'auth/popup-closed-by-user':'Google sign-in was closed. Choose Continue with Google to try again.',
   'auth/cancelled-popup-request':'Another sign-in window is open. Complete that window first.',
