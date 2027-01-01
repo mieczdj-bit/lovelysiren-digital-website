@@ -1,0 +1,8 @@
+{
+ "projectId":"lovelysirendigital-4efeb",
+ "authDomain":"lovelysirendigital-4efeb.firebaseapp.com",
+ "apiKey":"<existing Firebase public browser key>",
+ "appId":"<existing registered web app ID>",
+ "messagingSenderId":"<existing public sender ID>",
+ "storageBucket":"<existing public storage bucket>"
+}

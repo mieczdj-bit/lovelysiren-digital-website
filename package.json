@@ -1,0 +1,12 @@
+{
+ "name":"lovelysiren-google-only-launch",
+ "private":true,
+ "type":"module",
+ "scripts":{
+  "build":"node scripts/build-google-launch.mjs",
+  "test":"node --test tests/google-adapter.test.mjs && node tests/google-launch-browser.cjs",
+  "verify":"node scripts/verify-google-launch.mjs --dry-run"
+ },
+ "dependencies":{"firebase":"12.19.0"},
+ "devDependencies":{"esbuild":"0.25.12","playwright":"1.62.1"}
+}
